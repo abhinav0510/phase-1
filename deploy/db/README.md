@@ -66,13 +66,20 @@ Take a Hostinger snapshot of the VPS first.
    - `DISABLE_SIGNUP=true` (accounts are created by the team, as today)
    - SMTP settings, so password-reset emails send
    - `DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD` for Studio
-4. **Check the merged setup before starting anything:**
+4. **Backups before first start** (see Backups below): create `pgbackrest.env` from
+   `pgbackrest.env.example` (`chmod 600`), then build the images:
+   ```bash
+   backup/build-images.sh
+   ```
+5. **Check the merged setup before starting anything:**
    ```bash
    docker compose config --services     # must list exactly: db meta realtime rest storage studio api-gw auth
    docker compose config | grep -A2 published   # every port must show host_ip 127.0.0.1
    ```
-5. **Start:** `docker compose up -d`, then `docker compose ps` until all are healthy.
-6. **nginx and HTTPS for the subdomain.** The app stack's nginx joins `sidana-edge` and serves
+6. **Start:** `docker compose up -d`, then `docker compose ps` until all are healthy. Then
+   `docker exec -u postgres supabase-db pgbackrest --stanza=sidana stanza-create`,
+   `backup/pg-backup.sh full` and `backup/pg-restore-test.sh`, and add the cron lines below.
+7. **nginx and HTTPS for the subdomain.** The app stack's nginx joins `sidana-edge` and serves
    `db.<domain>` with the path allow-list in `deploy/nginx/snippets/db.conf`. It ships with a
    normal app release. After that release, add the subdomain to the certificate once:
    ```bash
@@ -95,12 +102,57 @@ Then Studio is at `http://localhost:8000`, and migrations run with
 
 ## Backups
 
-Set up on Week 1, day 3: continuous archiving to B2 plus a daily full copy, and a restore test
-before anything depends on this database. Until that passes, the cloud project stays the live
-one.
+Three layers, all in Backblaze B2 bucket `sidana-backups`, all encrypted before they leave the
+server:
+
+| What | Where in the bucket | How often | Kept |
+|---|---|---|---|
+| Every change (WAL), via Postgres `archive_command` | `pgbackrest/archive/` | continuously, at most 5 min behind | 14 days |
+| Full copy (Sun) / changes since the full copy (other days) | `pgbackrest/backup/` | nightly 03:00 IST | 14 days |
+| Recovery kit: `.env`, `pgbackrest.env`, the Postgres config volume with `pgsodium_root.key` | `db-kit/` | nightly, uploaded only when it changed | all |
+
+Together they restore the database **to any moment of the last 14 days**.
+
+- **pgBackRest** runs inside the db container (`postgres.Dockerfile` = upstream image +
+  pgBackRest 2.57). Settings: `pgbackrest.conf` (no secrets). Secrets: `pgbackrest.env`
+  (B2 key, encryption passphrase), `chmod 600`, never in git.
+- **The recovery kit** is encrypted with age to the same public key as the app's backups
+  (`BACKUP_AGE_RECIPIENT` in `/srv/sidana/backup.env`). The private key you already keep opens
+  it, and it contains the pgBackRest passphrase, so the B2 copies are never locked away.
+- **Status:** `backups/pg-status.json` after each run; log in `backups/pg-backup.log`.
+  `docker exec -u postgres supabase-db pgbackrest --stanza=sidana info` lists every copy.
+- **Alerts:** set `PG_BACKUP_HEARTBEAT_URL` in `pgbackrest.env` (healthchecks.io, period 1 day).
+
+Cron (user `deploy`):
+```
+30 21 * * * /home/deploy/sidana-db/backup/pg-backup.sh > /dev/null 2>&1
+30 22 1 * * /home/deploy/sidana-db/backup/pg-restore-test.sh >> /home/deploy/sidana-db/backups/restore-test.log 2>&1
+```
+
+**Restore test** (`backup/pg-restore-test.sh`, monthly and after any backup change): writes a
+row to `ops.backup_canary`, waits until it is archived, restores everything from B2 into a
+throwaway container and passes only if that row and every live table are there.
+
+**B2 lifecycle rule.** The bucket's rule must only apply to the app's snapshot files
+(prefix `sidana-`). pgBackRest keeps index files it writes once; a rule on the whole bucket
+would hide them after 90 days and break the archive. pgBackRest deletes its own old copies.
+
+### Real restore (server lost or data damaged)
+
+1. On the new or same server, decrypt the newest kit from `db-kit/` with your age private key
+   (`age -d -i key.txt db-kit-....tar.age | tar -x`) and put `.env`, `pgbackrest.env` in
+   `/home/deploy/sidana-db`; copy `db-config/` into the `sidana-db_db-config` volume.
+2. Install as in First install, steps 1–4, but don't start the stack.
+3. Restore into the empty data folder, either latest or to a moment:
+   ```bash
+   docker compose run --rm --no-deps --entrypoint sh -u postgres db -c \
+     "pgbackrest --stanza=sidana restore --type=time --target='2026-12-05 14:30:00+00' --target-action=promote"
+   ```
+   (Leave out `--type` and `--target` for the latest state.)
+4. `docker compose up -d`, then take a full backup at once: `backup/pg-backup.sh full`.
 
 ## Upgrading
 
-Never in place. Bump the tag and commit in `fetch-upstream.sh`, read Supabase's
+Never in place. Bump the tag and commit in `fetch-upstream.sh` (and the `FROM` line in `postgres.Dockerfile` if the Postgres image changed; `build-images.sh` refuses a mismatch), read Supabase's
 `docker/CHANGELOG.md` for the versions in between, rehearse on a scratch copy restored from
 backup, then upgrade production in a quiet window with a snapshot taken first.

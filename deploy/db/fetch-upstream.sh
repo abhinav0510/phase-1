@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copies Supabase's official self-hosting files, at the pinned release, into a target folder
-# (default /home/deploy/sidana-db), then puts our override next to them.
+# (default /home/deploy/sidana-db), then puts our own files next to them (sync.sh).
 #
 #   deploy/db/fetch-upstream.sh [target-dir]
 #
@@ -31,6 +31,6 @@ git -C "$work/src" sparse-checkout set docker >/dev/null
 
 mkdir -p "$TARGET"
 cp -R "$work/src/docker/." "$TARGET/"
-cp "$HERE/docker-compose.override.yml" "$TARGET/docker-compose.override.yml"
 echo "$TAG $COMMIT" > "$TARGET/.supabase-version"
+"$HERE/sync.sh" "$TARGET"
 echo "Copied $TAG into $TARGET. Next: README step 3 (settings and keys)."
