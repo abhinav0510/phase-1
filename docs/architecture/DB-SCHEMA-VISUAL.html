@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sidana Database Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical reference the founder-engineer will keep open while building
+   IDEA a scientific plate: one large labelled specimen per section, fine rules, two inks
+   PICTURE the final database as a module map; before it, the sheet and today's Supabase drawn as specimens
+   COLOUR white, ink #10131a, prussian #0b4f8a for "keep/new", carmine #c1121f for problems and the deal core
+   TYPE Literata display + Literata text
+   LAYOUT title and finding across the top, figure beneath full width; sections alternate text and figure; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e7e9ee);--mut:light-dark(#596070,#9aa2b1);--rule:light-dark(#d9dce3,#2a303b);--blue:light-dark(#0b4f8a,#6fa8e8);--red:light-dark(#c1121f,#ff6b6b);--tint:light-dark(#eef4fa,#16202c);--rtint:light-dark(#fbeeee,#2a1719);--card:light-dark(#ffffff,#141920)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Literata,Georgia,serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance;font-weight:700}
+h2{font-size:clamp(26px,3vw,34px);line-height:1.1;letter-spacing:-.015em;margin:0 0 10px;text-wrap:balance;font-weight:700}
+h3{font-size:20px;margin:28px 0 8px;font-weight:600}
+p{margin:0 0 14px;max-width:72ch}
+.lead{font-size:19px;max-width:66ch}
+.mut{color:var(--mut)}
+.small{font-size:14px}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg);white-space:nowrap}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:6px;font-size:15px;min-height:40px;display:inline-flex;align-items:center}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--tint);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+pre,.scroll{overflow-x:auto}
+section{border-top:1px solid var(--rule)}
+figure{margin:18px 0 0}
+figcaption{font-size:14px;color:var(--mut);margin-top:8px;max-width:80ch}
+.svgw{overflow-x:auto}
+.svgw svg{display:block;width:100%;height:auto}
+.min900 svg{min-width:900px}
+.min720 svg{min-width:720px}
+svg text{font-family:Literata,Georgia,serif;fill:var(--ink)}
+svg .halo{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.bx{fill:var(--card);stroke:var(--rule);stroke-width:1.2}
+.bxb{fill:var(--tint);stroke:var(--blue);stroke-width:1.4}
+.bxr{fill:var(--rtint);stroke:var(--red);stroke-width:1.8}
+.ln{stroke:var(--mut);stroke-width:1.4;fill:none}
+.lnb{stroke:var(--blue);stroke-width:2;fill:none}
+.lnr{stroke:var(--red);stroke-width:2;fill:none}
+.dash{stroke-dasharray:5 4}
+.tb{fill:var(--blue)}
+.tr{fill:var(--red)}
+.tm{fill:var(--mut)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:14px;margin:22px 0 4px}
+.fig1 b{display:block;font-size:clamp(26px,3vw,34px);line-height:1.1;font-weight:700}
+.fig1 span{font-size:14px;color:var(--mut)}
+.fig1.r b{color:var(--red)}
+.fig1.b b{color:var(--blue)}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+.grp{margin:0 0 14px}
+.grp h4{margin:0 0 6px;font-size:15px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13.5px;padding:3px 9px;border-radius:5px;border:1px solid var(--rule);background:var(--card);white-space:nowrap}
+.chip.k{border-color:var(--blue);background:var(--tint)}
+.chip.x{border-color:var(--red);background:var(--rtint);text-decoration:line-through;text-decoration-color:var(--red)}
+.chip em{font-style:normal;color:var(--mut);font-size:12.5px;margin-left:4px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--mut);margin:10px 0 0}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:1px solid}
+.facts{width:100%;border-collapse:collapse;font-size:15px}
+.facts td,.facts th{border-bottom:1px solid var(--rule);padding:9px 8px;text-align:left;vertical-align:top}
+.facts th{font-weight:600;font-size:14px;color:var(--mut)}
+.bars{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:5px 12px;align-items:center;font-size:14.5px}
+.bars .t{white-space:nowrap}
+.bars .tr2{height:16px;background:var(--tint);border-radius:3px;position:relative}
+.bars .tr2 i{position:absolute;inset:0 auto 0 0;border-radius:3px}
+.bars .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.f-m{background:var(--blue)}
+.f-d{background:var(--red)}
+.f-a{background:var(--mut)}
+.rowsplit{display:grid;gap:14px}
+.sheetrow{display:flex;overflow-x:auto;border:1px solid var(--rule);border-radius:6px;font-size:13px}
+.sheetrow div{flex:none;padding:6px 9px;border-right:1px solid var(--rule);white-space:nowrap}
+.sheetrow div b{display:block;font-weight:600;color:var(--mut);font-size:12px}
+.sheetrow .c1{background:var(--tint)}
+.sheetrow .c2{background:var(--rtint)}
+.sheetrow .c3{background:color-mix(in srgb,var(--blue) 22%,var(--bg))}
+.splits{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px}
+.sp{border:1px solid var(--rule);border-radius:6px;padding:12px 14px;background:var(--card)}
+.sp h5{margin:0 0 6px;font-size:15px}
+.sp ul{margin:0;padding-left:18px;font-size:14px}
+.key{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.mods{display:grid;gap:26px;margin-top:10px}
+.mod h3{margin:0 0 4px}
+.mod p{font-size:15px;color:var(--mut);margin-bottom:8px}
+table.cat{width:100%;border-collapse:collapse;font-size:14.5px}
+table.cat th{font-weight:600;font-size:13.5px;color:var(--mut);text-align:left;padding:7px 8px;border-bottom:1.5px solid var(--ink)}
+table.cat td{padding:9px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+table.cat td:first-child{white-space:nowrap;font-weight:600}
+table.cat td:nth-child(2){min-width:20em}
+table.cat td:nth-child(3){color:var(--red)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:10px;border:1px solid;margin-top:3px;font-weight:400;white-space:nowrap}
+.tag.new{color:var(--blue);border-color:var(--blue)}
+.tag.evolved{color:var(--ink);border-color:var(--mut)}
+.tag.kept{color:var(--mut);border-color:var(--rule)}
+.imp{display:inline-block;font-size:12px;padding:1px 7px;border-radius:3px;white-space:nowrap;margin-bottom:4px}
+.imp.C{background:var(--red);color:#fff}
+.imp.K{background:var(--blue);color:#fff}
+.imp.S{background:var(--tint);color:var(--ink);border:1px solid var(--rule)}
+.filter{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 6px}
+.filter input{font:16px Literata,Georgia,serif;padding:9px 12px;border:1px solid var(--rule);border-radius:6px;background:var(--card);color:var(--ink);min-height:44px;width:min(100%,22em)}
+.filter button{font:15px Literata,Georgia,serif;padding:8px 14px;border:1px solid var(--rule);border-radius:6px;background:var(--card);color:var(--ink);min-height:44px;cursor:pointer}
+.filter button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.filter button:focus-visible,.filter input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:12px 28px}
+.gl div{border-top:1px solid var(--rule);padding-top:8px;font-size:15px}
+.gl b{display:block}
+ol.rules{padding-left:22px;max-width:76ch}
+ol.rules li{margin-bottom:8px}
+.conv .hl{stroke:var(--red);stroke-width:2.6}
+.conv g.tab{cursor:pointer}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--mut);font-weight:400}.stack td:empty{display:none}table.cat td:first-child{white-space:normal}}
+@media(prefers-reduced-motion:no-preference){.conv path{transition:stroke .15s,stroke-width .15s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+<h1>One database, 64 tables in 12 modules, replaces the Pilot sheet and today's 44 tangled tables</h1>
+<p class="lead">The sheet's 22 tabs and Supabase's 44 tables store the same facts several times and join them by name. After the migration every fact has one table, every link is an id, and 74% of the sheet's rows are left behind because they are noise or broken backups.</p>
+<div class="figs">
+<div class="fig1"><b>22 tabs</b><span>Pilot sheet, ~63,500 rows</span></div>
+<div class="fig1 r"><b>74%</b><span>of sheet rows not migrated (noise, corrupt backups)</span></div>
+<div class="fig1"><b>44 tables</b><span>Supabase today, 30 with no links</span></div>
+<div class="fig1 r"><b>14</b><span>Supabase tables that are copies; folded away</span></div>
+<div class="fig1 b"><b>64 tables</b><span>final database: 30 kept, 34 new</span></div>
+</div>
+<figure class="svgw min720">
+<svg viewBox="0 0 1000 330" role="img" aria-label="The Pilot sheet and today's Supabase both feed one migration pipeline that produces the final 64-table database">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<rect class="bx" x="10" y="20" width="250" height="120" rx="8"/>
+<text x="30" y="52" font-size="19" font-weight="700">Pilot sheet</text>
+<text x="30" y="78" font-size="14" class="tm">22 tabs · ~63,500 rows</text>
+<text x="30" y="100" font-size="14" class="tm">joins by name and row number</text>
+<text x="30" y="122" font-size="14" class="tr">47,000 rows are noise or backups</text>
+<rect class="bx" x="10" y="190" width="250" height="120" rx="8"/>
+<text x="30" y="222" font-size="19" font-weight="700">Supabase today</text>
+<text x="30" y="248" font-size="14" class="tm">44 tables · ~133 MB</text>
+<text x="30" y="270" font-size="14" class="tm">same fact in 3–5 tables</text>
+<text x="30" y="292" font-size="14" class="tr">14 tables are copies</text>
+<rect class="bxb" x="380" y="105" width="250" height="120" rx="8"/>
+<text x="400" y="137" font-size="19" font-weight="700">Migration pipeline</text>
+<text x="400" y="163" font-size="14" class="tm">copy raw → clean → map ids</text>
+<text x="400" y="185" font-size="14" class="tm">quarantine → load → count</text>
+<text x="400" y="207" font-size="14" class="tm">every row accounted for</text>
+<rect class="bxr" x="740" y="60" width="250" height="210" rx="8"/>
+<text x="760" y="94" font-size="19" font-weight="700">Final Supabase</text>
+<text x="760" y="120" font-size="14">64 tables · 12 modules</text>
+<text x="760" y="144" font-size="14" class="tm">one table per fact</text>
+<text x="760" y="166" font-size="14" class="tm">ids for every link</text>
+<text x="760" y="188" font-size="14" class="tm">history on every change</text>
+<text x="760" y="210" font-size="14" class="tm">n8n only through functions</text>
+<text x="760" y="232" font-size="14" class="tm">portals read the same rows</text>
+<path d="M260,80 C320,80 320,140 378,150" class="ln" marker-end="url(#ah)" style="color:var(--mut)"/>
+<text x="268" y="70" font-size="13" class="halo">16 tabs + documents sheet</text>
+<path d="M260,250 C320,250 320,190 378,180" class="ln" marker-end="url(#ah)" style="color:var(--mut)"/>
+<text x="268" y="270" font-size="13" class="halo">30 tables kept, 14 folded in</text>
+<path d="M630,165 L736,165" class="lnr" marker-end="url(#ah)" style="color:var(--red)"/>
+<text x="642" y="155" font-size="13" class="halo">load</text>
+<path d="M135,140 L135,186" class="ln dash"/>
+<text x="145" y="168" font-size="13" class="tm halo">copied today</text>
+</svg>
+<figcaption>The whole programme in one picture. The two sources on the left both feed one pipeline; nothing lands in the final tables without being cleaned and counted.</figcaption>
+</figure>
+</div></header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#today">1 · Supabase today</a><a href="#sheet">2 · The Pilot sheet</a><a href="#convert">3 · Sheet → database</a><a href="#final">4 · The final database</a><a href="#tables">5 · Every table, and why</a><a href="#rules">6 · Rules that keep it stable</a><a href="#read">How to read a table</a>
+</nav>
+
+<section id="today" class="band"><div class="wrap">
+<h2>Supabase today works, but stores the same fact in up to five places</h2>
+<p>The portals already read Supabase live. The problem is shape, not speed: 44 tables grew one feature at a time, many are text copies of the sheet, and most have no links to each other. The tables struck through below fold into the new design.</p>
+<div class="cols">
+<div id="curgrid"></div>
+<div>
+<h3 style="margin-top:0">One fact, many homes</h3>
+<table class="facts stack"><thead><tr><th>Fact</th><th>Where it lives today</th></tr></thead><tbody id="dupes"></tbody></table>
+<h3>What else is weak</h3>
+<table class="facts stack"><thead><tr><th>Measure</th><th>Today</th></tr></thead><tbody>
+<tr><td>Tables with no foreign key</td><td><b>30 of 44</b> (23 links in total)</td></tr>
+<tr><td>Joins by name</td><td><code>pipeline_deals</code>, <code>startup_match_profile</code>, <code>meetings</code></td></tr>
+<tr><td>Live updates (Realtime)</td><td>Off for every table</td></tr>
+<tr><td>Change history</td><td>None; <code>updated_at</code> on 3 tables only</td></tr>
+<tr><td>Backups / tracked migrations</td><td>Neither on the current plan</td></tr>
+<tr><td>Biggest table</td><td><code>mail_log</code>, 66 MB, ~56,600 rows</td></tr>
+</tbody></table>
+</div>
+</div>
+<div class="legend"><span><i style="border-color:var(--blue);background:var(--tint)"></i>kept (some get links added)</span><span><i style="border-color:var(--red);background:var(--rtint)"></i>a copy: folded into a new table, then dropped</span></div>
+</div></section>
+
+<section id="sheet" class="band"><div class="wrap">
+<h2>The Pilot sheet: one real fact table, a few masters, and a lot of noise</h2>
+<p>PIPELINE is the heart: one row per startup × investor share, with follow-ups, replies and meetings squeezed into columns. Around it sit the masters (STARTUPS, INVESTORS) and work queues. The two biggest tabs are not data at all: DEFERRED is auto-reply noise and the two PIPELINE_BACKUP tabs are double-appended and unusable.</p>
+<div class="cols">
+<div>
+<h3 style="margin-top:0">Rows per tab, and what happens to each</h3>
+<div class="bars" id="bars"></div>
+<div class="legend"><span><i class="f-m" style="border-color:transparent"></i>migrated</span><span><i class="f-d" style="border-color:transparent"></i>not migrated</span><span><i class="f-a" style="border-color:transparent"></i>archived as a file</span></div>
+<p class="small mut" style="margin-top:8px">Bar length uses a square-root scale so the small tabs stay visible; the numbers are exact row counts from 2 Dec.</p>
+</div>
+<div>
+<h3 style="margin-top:0">How the tabs join today</h3>
+<figure class="svgw" style="margin-top:0">
+<svg viewBox="0 0 960 390" role="img" aria-label="Sheet tabs join by name or by row number; several joins match well under 100%">
+<g id="joins"></g>
+</svg>
+<figcaption>Solid lines join by name, dashed lines by row number (breaks when a tab is sorted). Red lines match under 90%. Nothing in the sheet joins by a real id except <code>deal_id</code>.</figcaption>
+</figure>
+<h3>Data problems the migration must clean</h3>
+<table class="facts stack"><thead><tr><th>Problem</th><th>Example</th></tr></thead><tbody>
+<tr><td>Firm and person in one key</td><td>"Firm – Person" in INVESTORS; 536 deal rows have a different email from the investor's</td></tr>
+<tr><td>Yes / yes / YES / TRUE / Y</td><td><code>deal_shared</code> has 4 spellings, <code>meeting_scheduled</code> 5</td></tr>
+<tr><td>Free text as status</td><td><code>deal_status</code> has 46 values, ~35 with dates inside</td></tr>
+<tr><td>Five names per team member</td><td>first names, full names, mailbox parts, addresses, MB2–MB6</td></tr>
+<tr><td>Duplicates</td><td>72 repeated startup × investor pairs; 1,732 duplicate log rows</td></tr>
+<tr><td>Contradictions</td><td>1,483 deals both shared and paused</td></tr>
+</tbody></table>
+</div>
+</div>
+</div></section>
+
+<section id="convert" class="band"><div class="wrap">
+<h2>Converting the sheet: each tab becomes one or more clean tables</h2>
+<p>Hover or tap a tab on the left to see where its rows go. Tabs that held two things are split (DEAL_OPS becomes document requests and re-engagement triggers); tabs that described one thing twice are merged (ONBOARDING and LI_OUTREACH both become <code>prospects</code>).</p>
+<figure class="svgw min720 conv"><svg id="convsvg" role="img" aria-label="Sixteen sheet tabs and the documents sheet map to their new tables"></svg>
+<figcaption>Left: the 16 tabs and the documents sheet that are migrated, with row counts. Right: the tables they land in. Not shown: DEFERRED, the two PIPELINE_BACKUP tabs, THESIS SNAPSHOT and READ ME (left behind) and SCREEN_2026-11-02 (archived as a CSV).</figcaption>
+</figure>
+
+<h3>Example: what happens to one PIPELINE row</h3>
+<p>One wide sheet row carries the deal, the person, four emails and a running commentary. It becomes rows in four tables, so each part can be counted, locked and shown on its own. Values below are an illustration, not real data.</p>
+<div class="rowsplit">
+<div class="sheetrow" aria-label="Example PIPELINE row">
+<div class="c1"><b>deal_id</b>D01087</div><div class="c1"><b>startup</b>Startup X</div><div class="c1"><b>investor</b>Firm Y – A. Partner</div><div><b>email</b>partner@firmy.example</div><div class="c1"><b>owner</b>Owner 1</div>
+<div class="c3"><b>deal_shared</b>Yes</div><div class="c3"><b>share_date</b>3 Nov</div><div class="c3"><b>fu1_done</b>YES</div><div class="c3"><b>fu1_date</b>8 Nov</div><div class="c3"><b>fu2_done</b>y</div><div class="c3"><b>fu2_date</b>14 Nov</div><div class="c3"><b>fu3_done</b></div>
+<div class="c2"><b>investor_response</b>INTERESTED – wants deck</div><div class="c2"><b>deal_status</b>Call on 20 Nov</div><div class="c2"><b>next_action</b>send MIS</div><div><b>days_overdue</b>(formula)</div>
+</div>
+<div class="splits">
+<div class="sp"><h5><span class="key" style="background:var(--tint);border:1px solid var(--blue)"></span><code>deals</code> · 1 row</h5><ul><li>deal_code D01087 kept</li><li>startup_id, investor_id, contact_id (ids, not names)</li><li>owner_id → team_members</li><li>status = meeting, next_action</li></ul></div>
+<div class="sp"><h5><span class="key" style="background:var(--bg);border:1px solid var(--rule)"></span><code>investor_contacts</code></h5><ul><li>the email lives here once</li><li>every deal points at it</li><li>fixes the 536 drifting emails</li></ul></div>
+<div class="sp"><h5><span class="key" style="background:color-mix(in srgb,var(--blue) 22%,var(--bg))"></span><code>deal_messages</code> · 3 rows</h5><ul><li>initial · sent 3 Nov</li><li>fu1 · sent 8 Nov</li><li>fu2 · sent 14 Nov (fu3 not yet due)</li><li>each has a unique key: can't send twice</li></ul></div>
+<div class="sp"><h5><span class="key" style="background:var(--rtint)"></span><code>deal_events</code> · 2+ rows</h5><ul><li>replied: interested (original text kept)</li><li>meeting booked 20 Nov → also a <code>meetings</code> row</li><li><code>days_overdue</code> becomes a view, not stored</li></ul></div>
+</div>
+</div>
+
+<h3>How rows travel: the migration pipeline</h3>
+<figure class="svgw min720">
+<svg viewBox="0 0 1000 150" role="img" aria-label="Six stations from copying the sheet raw to switching over in waves">
+<line x1="70" y1="50" x2="930" y2="50" class="lnb" style="stroke-width:6"/>
+<g id="stations"></g>
+</svg>
+</figure>
+<table class="facts stack"><thead><tr><th>Station</th><th>What happens</th><th>Why it makes the move safe</th></tr></thead><tbody>
+<tr><td>1 · Copy raw</td><td>Every tab copied as text into a <code>staging</code> schema, untouched</td><td>Re-runnable; the sheet is never edited</td></tr>
+<tr><td>2 · Clean</td><td>Yes/YES → true, money → numbers, dates → dates, duplicates merged</td><td>Rules are code, so every rehearsal gives the same result</td></tr>
+<tr><td>3 · Map ids</td><td>Names resolved to ids through an <code>id_map</code>; aliases recorded</td><td>Ends joins by name for good</td></tr>
+<tr><td>4 · Quarantine</td><td>Rows that can't be resolved wait in <code>migration.issues</code> for a person</td><td>Nothing wrong is loaded silently</td></tr>
+<tr><td>5 · Load and count</td><td>Into the final tables; every sheet row is loaded, merged, quarantined or dropped with a reason</td><td>Totals must add up before go-ahead</td></tr>
+<tr><td>6 · Switch in waves</td><td>Workflows move one group at a time, after shadow runs agree</td><td>Old path stays until the new one is proven</td></tr>
+</tbody></table>
+</div></section>
+
+<section id="final" class="band"><div class="wrap">
+<h2>The final database: deals at the centre, everything else linked by id</h2>
+<p>Twelve modules, each with one job. A startup and an investor meet in <b>Matching</b>; a shared match becomes a <b>deal</b>; the deal's emails, events, meetings and tasks hang off its id. <b>Control Center</b> governs what gets sent, <b>Founder visibility</b> decides what each founder sees, and <b>System</b> records every change.</p>
+<figure class="svgw min900">
+<svg id="modsvg" viewBox="0 0 1325 1000" role="img" aria-label="Module map of the final database with Deals at the centre"></svg>
+<figcaption>Blue names are new tables; black names already exist (some gain links). Arrows show the key that joins two modules. Every core table is watched by <code>audit_log</code> in System.</figcaption>
+</figure>
+<h3>The keys that hold it together</h3>
+<table class="facts stack"><thead><tr><th>Key</th><th>Lives in</th><th>Used by</th></tr></thead><tbody>
+<tr><td><code>startup_id</code></td><td>startups</td><td>contacts, profile, pitch, documents, matches, deals, meetings, visibility</td></tr>
+<tr><td><code>investor_id</code></td><td>investors (the firm)</td><td>contacts, criteria, matches, deals, meetings, prospects</td></tr>
+<tr><td><code>contact_id</code></td><td>investor_contacts (the person)</td><td>deals (who was emailed)</td></tr>
+<tr><td><code>deal_id</code></td><td>deals</td><td>deal_messages, deal_events, meetings, doc_requests, followups, mail_log</td></tr>
+<tr><td><code>owner_id</code> / <code>mailbox_id</code></td><td>team_members / mailboxes</td><td>startups, deals, deal_messages, send_limits</td></tr>
+<tr><td><code>idempotency_key</code></td><td>deal_messages (unique)</td><td>stops the same email being sent twice</td></tr>
+</tbody></table>
+</div></section>
+
+<section id="tables" class="band"><div class="wrap">
+<h2>Every table: why it matters, and what breaks without it</h2>
+<p><span class="imp C">Critical</span> deal sharing or a portal breaks without it. <span class="imp K">Core</span> a main feature depends on it. <span class="imp S">Support</span> useful, not on the main path.</p>
+<div class="filter" role="group" aria-label="Filter tables">
+<input id="q" type="search" placeholder="Find a table or a sheet tab" aria-label="Find a table or a sheet tab">
+<button type="button" data-f="all" aria-pressed="true">All 64</button>
+<button type="button" data-f="new" aria-pressed="false">New</button>
+<button type="button" data-f="evolved" aria-pressed="false">Changed</button>
+<button type="button" data-f="kept" aria-pressed="false">Kept as is</button>
+<button type="button" data-f="C" aria-pressed="false">Critical only</button>
+</div>
+<p class="small mut" id="count"></p>
+<div class="mods" id="cat"></div>
+<h3>Tables that disappear (folded into the new design)</h3>
+<table class="facts stack"><thead><tr><th>Today</th><th>Folded into</th><th>Why</th></tr></thead><tbody id="retired"></tbody></table>
+<p class="small mut">Each is kept read-only for 30 days after its switch-over, then dropped.</p>
+</div></section>
+
+<section id="rules" class="band"><div class="wrap">
+<h2>Six rules keep the schema stable as requirements grow</h2>
+<ol class="rules">
+<li><b>Ids, never names, as keys.</b> Names are just attributes. A name arriving from an email or an agent is resolved once through <code>startup_aliases</code> or <code>investor_contacts.email</code>.</li>
+<li><b>One home per fact.</b> A share, a reply, a meeting, a thesis each live in exactly one table. Every screen reads that table, so every screen shows the same number.</li>
+<li><b>Repeated columns become rows.</b> <code>fu1/fu2/fu3</code> become rows in <code>deal_messages</code>; seven document-link columns become rows in <code>startup_documents</code>. A fourth follow-up needs no new column.</li>
+<li><b>Computed values are views.</b> <code>days_overdue</code>, funnel counts and the daily report are calculated when read, so they can't go stale.</li>
+<li><b>History is automatic.</b> Triggers write every change on core tables to <code>audit_log</code>; thesis versions go to <code>investor_criteria_history</code>. This replaces the backup tabs.</li>
+<li><b>n8n never touches tables directly.</b> It calls a small set of database functions that check the pause, the caps and the outbox key first. A new requirement means a new column or table behind the same functions, not a rewrite of the workflows.</li>
+</ol>
+<p><b>How new requirements fit:</b> a new kind of task becomes a table in Work queues with a <code>deal_id</code> or <code>startup_id</code>; a new thing to control becomes a row in <code>workflow_controls</code> or <code>app_config</code>; a new thing to hide from founders becomes a row in <code>visibility_sections</code>. The core (startups, investors, matches, deals) does not change.</p>
+</div></section>
+
+<section id="read" class="band"><div class="wrap">
+<h2>How to read a table in this design</h2>
+<div class="gl">
+<div><b>Primary key (PK)</b>The column that names one row, e.g. <code>deals.id</code>. Never changes, never reused.</div>
+<div><b>Foreign key (FK)</b>A column that points at another table's PK, e.g. <code>deals.startup_id → startups.id</code>. The database refuses a link to a row that doesn't exist.</div>
+<div><b>Unique</b>No two rows may share the value, e.g. <code>deal_messages.idempotency_key</code>. This is what makes double-sending impossible.</div>
+<div><b>View</b>A saved query that looks like a table, e.g. <code>v_deal_board</code>. Always current, stores nothing.</div>
+<div><b>Trigger</b>Code the database runs on every change, e.g. writing to <code>audit_log</code> or bumping a thesis version.</div>
+<div><b>RLS (row-level security)</b>Rules in the database deciding which rows each login can see: a founder only their startup, an investor only their firm.</div>
+<div><b>Function (RPC)</b>The only door n8n uses, e.g. <code>claim_due_sends()</code>. It checks pause, caps and holds before returning anything.</div>
+<div><b>Schema</b>A folder of tables. <code>public</code> is the real data; <code>staging</code> and <code>migration</code> exist only during the move.</div>
+</div>
+<p class="small mut" style="margin-top:22px">Source: <code>docs/architecture/DB-SCHEMA-DESIGN.md</code> (design draft), live table list read 5 Dec 2026, Pilot sheet profiled 2 Dec 2026. Design only: nothing has been created or changed.</p>
+</div></section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+/* ---------- 1. Supabase today ---------- */
+const cur=[
+ ['Deals & sharing',[['pipeline_deals',9244,1],['shares',21563,1],['replies',382,1],['docs',0,1],['matches',3360],['outreach',0]]],
+ ['Startups',[['startups',117],['startup_contacts',163],['startup_profiles',7],['startup_match_profile',112],['startup_decks',114,1],['startup_mis_files',0,1],['startup_financial_months',0],['startup_financial_years',0],['startup_profile_prefill',77],['startup_branding',0],['funding_rounds',0],['name_alias',0,1]]],
+ ['Investors',[['investors',402],['investor_thesis',0,1],['investor_portal_access',125],['investor_interest',381],['investor_passes',0],['investor_deal_triggers',0],['investor_notifications',0,1]]],
+ ['Meetings',[['meetings',1269],['portal_meetings',0,1],['cal_events',3653],['meeting_conclusions',2000,1]]],
+ ['Mail, chat & broadcasts',[['mail_log',56575],['chat_threads',0],['chat_messages',0],['email_broadcasts',0],['email_broadcast_recipients',0],['announcements',0],['announcement_dismissals',0]]],
+ ['Users, logs & system',[['app_users',76],['pipeline_sync_runs',4840,1],['contact_sync_runs',937,1],['ai_runs',0,1],['ai_log',0],['task_heartbeat',3],['portal_activity',260],['weekly_reports',758]]]
+];
+const fmt=n=>n>=1000?(n/1000).toFixed(n>=10000?0:1).replace(/\.0$/,'')+'k':String(n);
+$('curgrid').innerHTML=cur.map(([g,ts])=>`<div class="grp"><h4>${esc(g)}</h4><div class="chips">${ts.map(([t,r,x])=>`<span class="chip ${x?'x':'k'}">${esc(t)}${r>50?`<em>${fmt(r)}</em>`:''}</span>`).join('')}</div></div>`).join('');
+const dupes=[
+ ['A deal was shared or followed up','pipeline_deals, shares, sheet PIPELINE'],
+ ['An investor replied','pipeline_deals, replies, mail_log, sheet PIPELINE'],
+ ['A meeting','meetings, portal_meetings, cal_events, meeting_conclusions, sheet PIPELINE'],
+ ['An investor’s thesis','investors, investor_thesis, sheet INVESTOR_CRITERIA, THESIS SNAPSHOT'],
+ ['A startup’s files','startup_decks, startup_mis_files, documents sheet'],
+ ['A run log','pipeline_sync_runs, contact_sync_runs, ai_runs, sheet RUN LOG']
+];
+$('dupes').innerHTML=dupes.map(([f,w])=>`<tr><td>${esc(f)}</td><td>${w.split(', ').map(x=>`<span class="chip" style="display:inline-block;margin:0 4px 4px 0">${esc(x)}</span>`).join('')}</td></tr>`).join('');
+
+/* ---------- 2. Sheet ---------- */
+const tabs=[['DEFERRED',22541,'d'],['PIPELINE_BACKUP (a)',12260,'d'],['PIPELINE_BACKUP (b)',12260,'d'],['PIPELINE',8763,'m'],['ERROR LOG',4336,'m'],['ONBOARDING',1153,'m'],['INVESTORS',383,'m'],['BOUNCES',381,'m'],['INVESTOR_CRITERIA',380,'m'],['RUN LOG',293,'m'],['LI_OUTREACH',146,'m'],['Founders Info',133,'m'],['STARTUPS',114,'m'],['STARTUP_PROFILE',110,'m'],['FOLLOWUP_DIARY',94,'m'],['Documents sheet',68,'m'],['SCREEN_2026-11-02',65,'a'],['THESIS_ASK',38,'m'],['THESIS SNAPSHOT',32,'d'],['DEAL_OPS',30,'m'],['CONFIG',25,'m'],['TEMPLATES',12,'m'],['READ ME',0,'d']];
+const mx=Math.sqrt(tabs[0][1]);
+$('bars').innerHTML=tabs.map(([t,n,f])=>`<span class="t">${esc(t)}</span><span class="tr2"><i class="f-${f}" style="width:${Math.max(n?1.2:0,Math.sqrt(n)/mx*100).toFixed(1)}%"></i></span><span class="n">${n?n.toLocaleString('en-IN'):'—'}</span>`).join('');
+
+const N={STARTUP_PROFILE:[150,40],STARTUPS:[150,190],'Founders Info':[150,340],PIPELINE:[480,190],'ERROR LOG':[330,40],DEFERRED:[450,340],FOLLOWUP_DIARY:[600,40],INVESTORS:[810,190],INVESTOR_CRITERIA:[810,40],BOUNCES:[810,340]};
+const E=[['PIPELINE','STARTUPS','name · 100%',0,0],['PIPELINE','INVESTORS','name · 97.6%',0,0],['INVESTOR_CRITERIA','INVESTORS','row no. · 377/380',1,0],['Founders Info','STARTUPS','name · 80%',0,1],['STARTUP_PROFILE','STARTUPS','name · 4 missing',0,0],['FOLLOWUP_DIARY','INVESTORS','name · 83%',0,1],['ERROR LOG','PIPELINE','deal_id · 91%',0,0],['DEFERRED','PIPELINE','thread · 16%',0,1],['BOUNCES','INVESTORS','row no.',1,0]];
+let js=E.map(([a,b,l,d,r])=>{const[x1,y1]=N[a],[x2,y2]=N[b];return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${r?'lnr':'ln'}${d?' dash':''}"/>`}).join('');
+js+=Object.entries(N).map(([k,[x,y]])=>`<rect x="${x-78}" y="${y-19}" width="156" height="38" rx="6" class="${k==='PIPELINE'?'bxr':'bx'}"/><text x="${x}" y="${y+5}" font-size="14" text-anchor="middle" font-weight="${k==='PIPELINE'?700:600}">${esc(k)}</text>`).join('');
+js+=E.map(([a,b,l,d,r])=>{const[x1,y1]=N[a],[x2,y2]=N[b];return `<text x="${(x1+x2)/2}" y="${(y1+y2)/2+4}" font-size="13" text-anchor="middle" class="halo ${r?'tr':'tm'}">${esc(l)}</text>`}).join('');
+$('joins').innerHTML=js;
+
+/* ---------- 3. Conversion ---------- */
+const conv=[['PIPELINE',8763,['deals','deal_messages','deal_events','meetings']],['INVESTORS',383,['investors','investor_contacts','email_suppressions']],['INVESTOR_CRITERIA',380,['investor_criteria']],['STARTUPS',114,['startups','startup_pitch']],['STARTUP_PROFILE',110,['startup_match_profile']],['Founders Info',133,['startup_contacts','startup_aliases']],['Documents sheet',68,['startup_documents']],['TEMPLATES',12,['email_templates']],['CONFIG',25,['app_config','mailboxes','team_members']],['DEAL_OPS',30,['doc_requests','deal_triggers']],['FOLLOWUP_DIARY',94,['followups']],['THESIS_ASK',38,['thesis_asks','thesis_ask_deals']],['ONBOARDING',1153,['prospects','prospect_messages']],['LI_OUTREACH',146,['prospects']],['BOUNCES',381,['email_suppressions','deal_events']],['RUN LOG',293,['automation_runs']],['ERROR LOG',4336,['automation_errors']]];
+const T=[];conv.forEach(c=>c[2].forEach(t=>{if(!T.includes(t))T.push(t)}));
+const rh=30,H=Math.max(conv.length,T.length)*rh+20,oL=(H-conv.length*rh)/2,oT=(H-T.length*rh)/2;
+const yL=i=>oL+i*rh+rh/2,yT=t=>oT+T.indexOf(t)*rh+rh/2;
+const cs=$('convsvg');cs.setAttribute('viewBox',`0 0 840 ${H}`);
+let cv='';
+conv.forEach((c,i)=>c[2].forEach(t=>{const a=yL(i),b=yT(t);cv+=`<path data-i="${i}" d="M232,${a} C420,${a} 420,${b} 600,${b}" class="ln"/>`}));
+cv+=conv.map((c,i)=>`<g class="tab" data-i="${i}" tabindex="0"><rect x="6" y="${yL(i)-12}" width="226" height="24" rx="4" class="bx"/><text x="16" y="${yL(i)+5}" font-size="13.5" font-weight="600">${esc(c[0])}</text><text x="222" y="${yL(i)+5}" font-size="12.5" text-anchor="end" class="tm">${c[1].toLocaleString('en-IN')}</text></g>`).join('');
+cv+=T.map(t=>`<rect x="600" y="${yT(t)-12}" width="234" height="24" rx="4" class="bxb"/><text x="612" y="${yT(t)+5}" font-size="13.5">${esc(t)}</text>`).join('');
+cs.innerHTML=cv;
+const hl=i=>cs.querySelectorAll('path').forEach(p=>p.classList.toggle('hl',p.dataset.i===String(i)));
+cs.addEventListener('mouseover',e=>{const g=e.target.closest('g.tab');if(g)hl(g.dataset.i)});
+cs.addEventListener('focusin',e=>{const g=e.target.closest('g.tab');if(g)hl(g.dataset.i)});
+cs.addEventListener('click',e=>{const g=e.target.closest('g.tab');if(g)hl(g.dataset.i)});
+cs.addEventListener('mouseleave',()=>hl(-1));
+
+const st=[['Copy raw','staging'],['Clean','fix values'],['Map ids','names → ids'],['Quarantine','wait for a person'],['Load + count','every row'],['Switch','in waves']];
+$('stations').innerHTML=st.map(([a,b],i)=>{const x=70+i*172;return `<circle cx="${x}" cy="50" r="13" fill="var(--bg)" stroke="var(--blue)" stroke-width="5"/><text x="${x}" y="95" font-size="15" font-weight="700" text-anchor="middle">${i+1} · ${esc(a)}</text><text x="${x}" y="117" font-size="13" text-anchor="middle" class="tm">${esc(b)}</text>`}).join('');
+
+/* ---------- catalogue (drives module map + table list) ---------- */
+const M={
+A:['Identity & team','Who is logged in, who on the team owns what, and which mailbox sends.'],
+B:['Startups','Everything about a startup: the record, founders, matching profile, the pitch investors receive, documents.'],
+C:['Investors','The firm, the people at it, their thesis and its history, and addresses never to email.'],
+D:['Matching','Which startup suits which investor, and what needs re-matching after a change.'],
+E:['Deals','The centre: one deal per startup × investor contact, every email on it, and its timeline.'],
+F:['Meetings','Every meeting and its notes, counted from one table.'],
+G:['Work queues','Tasks that hang off deals and investors: document requests, triggers, follow-ups, thesis asks, prospects.'],
+H:['Communication','Email history, templates, chat and in-app notifications.'],
+I:['System','Settings, run logs, errors and the audit trail.'],
+J:['Portal & reports','Portal features that already work and stay as they are.'],
+K:['Control Center','What the team controls from the CRM: on/off per automation and sending limits.'],
+L:['Founder visibility','What each founder can and cannot see, enforced in the database.']
+};
+/* name, module, status, importance, holds, key & links, comes from, why */
+const D=[
+['app_users','A','evolved','C','Every login: team, founder or investor, with role','PK id (= login id) → startups, investors','existing; links added','Every access rule starts here; a wrong row means wrong data shown',"All portals, CRM","Every login (team, founder, investor) has one row here with its role and the startup or firm it belongs to. Every access rule in the database starts by looking up this row, so it decides what each person is allowed to see.","A founder could see another startup, or nobody can log in."],
+['investor_portal_access','A','evolved','K','Which investor logins may open the portal, for which firm','investor_id → investors','existing; link added','The gate to the investor portal',"Investor portal, CRM","Decides which investor logins may open the investor portal and for which firm. It is the on/off gate for portal access, used when access is granted or paused.","Investors are locked out, or the wrong firm sees startups."],
+['team_members','A','new','C','One row per team member, replacing five naming schemes','PK id ← deals, startups, mailboxes','CONFIG owners, names in PIPELINE','Owner on every deal; the daily report by owner depends on it',"n8n, CRM, reports","One row per team member, replacing the five different ways the sheet names people. Every deal, startup and mailbox points at it, so the daily report, ownership and workload by person all come from one list.","Deals lose their owner; reports by person are wrong."],
+['mailboxes','A','new','C','Each sending address: owner, provider, daily caps, on/off','PK id; owner_id → team_members','CONFIG OWNER_*, MB2–MB6','Senders pick a mailbox and respect its caps; one switch stops a mailbox',"n8n senders, Control Center","Each sending address with its owner, provider, daily caps and an on/off switch. Senders choose a mailbox from here and respect its caps, which protects Gmail reputation.","Over-sending from one address, or emails sent from the wrong person."],
+['startups','B','evolved','C','Master record: name, stage, sector, raise, owner, status','PK id; owner_id, mailbox_id','STARTUPS tab + existing table','Everything about a startup hangs off startup_id',"Everything","The master record of each startup: name, stage, sector, raise, owner and status (active, paused, closed). Almost every other table links to startup_id, so it is the anchor of the founder side.","Nothing about a startup can be found; sharing for a paused startup could continue."],
+['startup_contacts','B','evolved','K','Founders and how to reach them','startup_id → startups','Founders Info','Who gets founder emails and who can log in',"Founder portal, n8n, CRM","Founders and how to reach them. Used for founder logins, founder emails and the CRM contact view.","Founders miss updates or cannot be invited to the portal."],
+['startup_aliases','B','new','K','Other spellings of a startup’s name','startup_id; alias unique','name_alias, unmatched Founders Info names','Lets emails and agents find the right startup; half of ERROR LOG is startup-not-found',"n8n, agents","Other spellings of a startup's name (\"Acme\", \"Acme Pvt Ltd\"). When an email or agent mentions a name, this table turns it into the right startup_id.","Replies and documents are not matched to the startup; today half of ERROR LOG is \"startup not found\"."],
+['startup_match_profile','B','evolved','C','Sector codes, stage, cheque, geography used for matching','PK startup_id (was the name)','STARTUP_PROFILE','The matcher’s input for every startup',"Matcher (n8n), CRM","The structured matching attributes: sector codes, stage, cheque size, geography. The matcher reads it for every startup to decide which investors fit.","Wrong investors receive the deal, or good matches are missed."],
+['startup_pitch','B','new','C','The text pieces investors receive: teaser, memo, brief','PK startup_id','10 HTML columns of STARTUPS','What investors actually read; rebuilt from templates',"n8n senders, investor portal","The text investors actually receive: blind teaser, memo and brief, built from templates. Today it is 10 columns of pasted HTML in STARTUPS.","Investors receive outdated or broken emails."],
+['startup_documents','B','new','K','One row per file: deck, MIS, financials','startup_id, doc_type','documents sheet, startup_decks, startup_mis_files','Document requests are answered from here',"Founder portal, n8n, investor portal","One row per file (deck, MIS, financials) with its type. Document requests are answered from here and founders upload into it.","Investors get the wrong file or none; requests stay open."],
+['startup_profiles','B','kept','K','The profile founders fill in the portal','startup_id','existing','Founder data is final, shown everywhere',"Founder portal, investor portal, CRM","The profile a founder fills in the portal. Founder data is final, so this is the source for everything the founder wrote about the company.","Founders' own information is lost or overwritten."],
+['startup_financial_months','B','kept','S','Monthly figures founders enter','startup_id, month','existing','Feeds the founder portal and investor view',"Founder portal, investor portal","Monthly figures the founder enters (revenue, burn and so on). Shown to the team and to investors with access.","Financial history is incomplete; investors see gaps."],
+['startup_financial_years','B','kept','S','Yearly figures','startup_id, year','existing','Same, at year level',"Founder portal, investor portal","The same figures at year level.","Annual view missing."],
+['startup_profile_prefill','B','kept','S','Suggested answers to pre-fill a founder’s profile','startup_id','existing','Saves founders time; never overrides their saved data',"Founder portal","Suggested answers that pre-fill a founder's profile form. Saves founders time; never overrides what they save.","Founders type more by hand; nothing else breaks."],
+['startup_branding','B','kept','S','Logo and colours for portal pages','startup_id','existing','Presentation only',"Portals","Logo and colours shown on portal pages.","Pages look plainer; nothing else breaks."],
+['funding_rounds','B','kept','S','Past rounds a startup has raised','startup_id','existing','Context for investors',"Founder portal, investor portal","Rounds the startup has already raised. Context for investors.","Investors lack funding history."],
+['investors','C','evolved','C','The firm: one row per firm','PK id','INVESTORS (split from person)','Every match, deal and meeting points at a firm',"Everything on the investor side","One row per firm. Matches, deals, meetings, prospects and portal access all point at investor_id. Splitting the firm from the person ends the \"Firm - Person\" mix-up in the sheet.","The same firm could be emailed twice for one startup; counts by firm are wrong."],
+['investor_contacts','C','new','C','The people at a firm and their emails','investor_id; email unique','INVESTORS "Firm – Person" labels','Deals point at the person emailed; fixes 536 drifting emails',"n8n senders, reply reader, CRM","The people at each firm and their emails, stored once. A deal points at the exact person emailed, and replies are matched by these addresses.","Emails go to an old address; replies are not matched (536 rows drift today)."],
+['investor_criteria','C','new','C','Structured thesis: stages, sectors, cheque, geography, with a version number','PK investor_id; version','INVESTOR_CRITERIA, investor_thesis','The matcher reads it; a change queues a re-match',"Matcher (n8n), investor portal, CRM","Each investor's thesis in structured form: stages, sectors, cheque size, geography, with a version number. The matcher reads it; any change bumps the version and queues a re-match.","Deals go to investors whose thesis no longer fits."],
+['investor_criteria_history','C','new','K','Every earlier version of a thesis, written automatically','(investor_id, version)','THESIS SNAPSHOT','See what changed, when and by whom',"CRM, audit","Every earlier version of a thesis, written automatically on each change. Answers \"what changed, when and who changed it\".","No way to explain why an investor was or was not matched in the past."],
+['thesis_change_proposals','C','new','K','Thesis changes suggested by agents or research, awaiting approval','investor_id; status','new','Stops agents silently rewriting a thesis',"Agents, CRM","Thesis changes suggested by agents or research wait here for a team member to approve or reject. Investor and team edits skip it and apply directly.","Agents could silently rewrite a thesis from a misread email."],
+['email_suppressions','C','new','C','Addresses never to email: bounced, do-not-contact, unsubscribed','PK email','BOUNCES, do_not_contact','Protects sending reputation; 27 bounced addresses are still live today',"n8n senders","Addresses that must never be emailed: bounced, do-not-contact, unsubscribed. Senders check it before every email.","Repeated bounces hurt sending reputation; people who asked to stop are emailed again."],
+['matches','D','evolved','C','Every startup × investor pair: score, fit, state (candidate, queued, shared, excluded)','unique (startup_id, investor_id)','engine output; table exists but is a stale copy','Decides who receives a deal',"Matcher, n8n senders, CRM, investor portal","Every startup x investor pair with its score, fit flags and state (candidate, queued, shared, excluded). It decides who receives which deal, and excluded pairs stay excluded.","Wrong investors receive deals, or a firm the team excluded is emailed."],
+['rematch_queue','D','new','K','Startups or investors whose profile or thesis changed','(entity_type, entity_id)','the "fetch thesis if changed" step','Re-match only what changed; saves time and calls',"Matcher (n8n)","Startups and investors whose profile or thesis changed since the last match run. The matcher works only on this list instead of re-checking everyone.","Changes are ignored until a full re-run, or every run re-checks everything and wastes time."],
+['deals','E','new','C','One deal per startup × investor contact: status, stage, owner, next action','PK id; deal_code unique; startup_id, investor_id, contact_id, owner_id, mailbox_id','PIPELINE, pipeline_deals','The heart of the system; every screen counts from it',"Everything","One deal per startup x investor contact: status, stage, owner, mailbox, next action. Every screen (CRM, founder portal, investor portal, reports) counts from this table, which is why they all show the same numbers.","The whole deal flow stops; counts disagree between screens."],
+['deal_messages','E','new','C','Every email on a deal, and the send queue (queued, held, sent)','deal_id; idempotency_key unique; gmail_id unique','PIPELINE fu1–fu3 columns, shares','"Never send the same email twice" is enforced here',"n8n senders, CRM, Control Center","Every email on a deal (initial, three follow-ups, replies) and the send queue itself. Each message has a unique key, so the database refuses to send the same email twice. Messages can be held or cancelled from the CRM.","Double sends or missed follow-ups, the worst failures for the business."],
+['deal_events','E','new','C','Append-only timeline: shared, replied, meeting, passed, document asked; flags for who may see it','deal_id, startup_id, investor_id','replies, PIPELINE text columns, BOUNCES','Feeds the CRM, both portals and live updates: why every screen agrees',"CRM, founder portal, investor portal, live updates","An append-only timeline of each deal: shared, replied, meeting booked, passed, document asked. Each event says whether founders or investors may see it. It feeds dashboards and the live updates on every screen.","Screens stop updating; founders and the team see different stories."],
+['meetings','F','evolved','C','Every meeting: when, who, first or second, status','deal_id, startup_id, investor_id','meetings, portal_meetings, PIPELINE','"3 scheduled, 2 second meetings" counted from one place',"n8n, CRM, founder portal, investor portal","Every meeting with date, people, round (first or second) and status. \"3 scheduled, 2 second meetings\" is counted from this one table for everyone.","Meeting counts disagree; double bookings or missed calls."],
+['meeting_notes','F','new','K','Notes and conclusions from a meeting','meeting_id','meeting_conclusions','Next steps after a call',"CRM, agents","Notes and conclusions from each meeting (Fireflies or team). Drives next steps after a call.","Follow-ups after calls are forgotten."],
+['cal_events','F','kept','S','Raw calendar events before they are matched to a meeting','calendar event id','existing','Holding area for the calendar sync',"Calendar sync (n8n)","Raw calendar events before they are matched to a meeting. A holding area only.","New meetings are not picked up from calendars."],
+['doc_requests','G','new','K','Documents an investor asked for, and their state','deal_id','DEAL_OPS (documents), docs','Agents chase them; founders see them',"n8n agents, founder portal, CRM","Documents an investor asked for and their state (asked, sent, received). Agents chase them and founders see them.","Investor requests go unanswered and the deal cools."],
+['deal_triggers','G','new','K','Re-engagement rules, e.g. tell an investor when revenue passes a level','deal_id or investor_id','DEAL_OPS (triggers)','Brings passed deals back at the right time',"n8n, CRM","Re-engagement rules, for example \"tell this investor when revenue passes a level\". Brings passed or paused deals back at the right moment.","Re-engagement chances are missed."],
+['followups','G','new','K','Scheduled follow-up tasks','deal_id / investor_id, due date','FOLLOWUP_DIARY','Nothing falls through the cracks',"n8n, CRM","Scheduled follow-up tasks with due dates. The team's to-do list on deals and investors.","Promised follow-ups are not done."],
+['thesis_asks','G','new','S','"Has your thesis changed?" messages to investors','investor_id','THESIS_ASK','Keeps theses fresh',"n8n, CRM","\"Has your thesis changed?\" messages to investors and their replies. Keeps theses fresh.","Theses go stale slowly; matching quality drops."],
+['thesis_ask_deals','G','new','S','Which deals were named in each ask','(ask_id, deal_id)','THESIS_ASK deals_named','Links an ask to the deals it mentions',"n8n","Which deals were named in each thesis ask.","The ask loses its context."],
+['prospects','G','new','K','Investors being onboarded into the network, by email or LinkedIn','investor_id once converted','ONBOARDING, LI_OUTREACH','The network’s growth pipeline',"n8n, CRM","Investors not yet in the network, being approached by email or LinkedIn, with one lifecycle stage. When one joins, it links to investors.","The network stops growing; the same firm is approached twice."],
+['prospect_messages','G','new','S','Each outreach message to a prospect','prospect_id','ONBOARDING columns','History of the approach',"n8n, CRM","Each outreach message sent to a prospect.","History of the approach is lost."],
+['mail_log','H','evolved','C','Every email in and out, from Gmail','gmail_id unique; deal_id added','existing (~56,600 rows)','Reply detection reads it; the largest table',"Reply reader (n8n), CRM","Every email in and out of the team's Gmail, linked to its deal. Reply detection and \"who owes a reply\" read it. It is the largest table.","Replies are missed and investors are left waiting."],
+['email_templates','H','new','C','The email templates senders use','key','TEMPLATES','Every outgoing email is rendered from these',"n8n senders, CRM","The templates every outgoing email is rendered from.","Emails go out with wrong or empty text."],
+['chat_threads','H','evolved','K','Founder–team and investor–team chat threads','startup_id, investor_id (links added)','existing','Portal chat',"Founder portal, investor portal, CRM","Chat threads between the team and a founder or an investor.","Portal chat stops working."],
+['chat_messages','H','kept','K','Chat messages, pushed live','thread_id','existing','Portal chat, instant',"Founder portal, investor portal, CRM","The chat messages themselves, pushed live to the screen.","Messages are lost or arrive late."],
+['notifications','H','new','K','Bell-icon notices for any user, pushed live','user_id → app_users','investor_notifications + founder notices','One notice system for both portals',"All portals","The bell-icon notices for any user, pushed live. One system for both portals.","People miss new matches, meetings and requests."],
+['app_config','I','new','C','Global settings: pause, send window, follow-up gaps','key','CONFIG','Replaces the CONFIG tab; every function reads it',"n8n, Control Center","Global settings: global pause, send window, follow-up gaps, safe sending limits. Every automation function reads it first.","The pause does not stop sending; follow-ups go out at the wrong time."],
+['automation_runs','I','new','C','One row per workflow run with its counts','workflow, started_at','RUN LOG, pipeline_sync_runs, contact_sync_runs, ai_runs','A missed or failed run is spotted within 15 minutes',"Monitoring, CRM","One row per workflow run with what it read, sent and skipped. Monitoring compares it with the schedule to spot a missed or failed run within 15 minutes.","A stopped automation goes unnoticed for days."],
+['automation_errors','I','new','K','Workflow errors with context','workflow, at','ERROR LOG (last 30 days)','Debugging without reading n8n logs',"Monitoring, team","Workflow errors with context, so problems can be fixed without digging through n8n.","Errors repeat silently."],
+['audit_log','I','new','C','Every insert, update and delete on core tables: who, when, before, after','(table_name, row_id)','PIPELINE_BACKUP tabs','Undo, blame and rollback',"CRM, team, recovery","Every insert, update and delete on core tables: who, when, before and after. Gives undo, \"who changed this\" and rollback after a bad change. Replaces the backup tabs.","A wrong edit cannot be traced or undone."],
+['task_heartbeat','I','kept','S','Last pulse from background jobs','job name','existing','Shows a job has stopped',"Monitoring","The last pulse from each background job.","A dead job is noticed late."],
+['ai_log','I','kept','S','Log of AI calls made by portal features','app_users link','existing','Cost and debugging',"Team","Log of AI calls made by portal features, for cost and debugging.","AI cost and failures are invisible."],
+['investor_interest','J','evolved','K','Investor marked a startup as interesting','investor_id, startup_id (links added)','existing','Signals for the team',"Investor portal, CRM","An investor marked a startup as interesting in the portal. A strong signal for the team to act on.","Warm leads are missed."],
+['investor_passes','J','kept','K','Investor passed in the portal','investor_id, startup_id','existing','Stops further sends to that firm',"Investor portal, n8n, CRM","An investor passed on a startup in the portal. Senders must not follow up after a pass.","Investors who said no keep getting emails."],
+['investor_deal_triggers','J','kept','S','Alerts an investor set for themselves','investor_id','existing','Portal feature',"Investor portal","Alerts an investor set for themselves (for example \"new fintech deals\").","Investors miss deals they asked for."],
+['portal_activity','J','kept','S','Who did what in the portals','user','existing','Usage insight',"CRM, reports","Who did what in the portals: logins, views, clicks.","No insight into engagement."],
+['weekly_reports','J','kept','K','Weekly reports for founders','startup_id, week','existing','Founders’ main summary',"Founder portal, CRM","The weekly report each founder receives. Their main summary of progress.","Founders lose their weekly update."],
+['announcements','J','kept','S','Messages shown in the portals','—','existing','Portal feature',"Portals","Messages shown at the top of the portals.","Announcements not shown."],
+['announcement_dismissals','J','kept','S','Who dismissed which announcement','app_users link','existing','Portal feature',"Portals","Who has dismissed which announcement.","Dismissed announcements reappear."],
+['email_broadcasts','J','kept','S','Bulk emails sent from admin','—','existing','Portal feature',"CRM","Bulk emails sent from the admin panel.","Broadcast history lost."],
+['email_broadcast_recipients','J','kept','S','Who received each broadcast','broadcast link','existing','Portal feature',"CRM","Who received each broadcast.","Cannot tell who was emailed."],
+['outreach','J','kept','S','Older outreach log','startup and investor links','existing','Kept for now; check overlap with prospects before build',"Legacy","An older outreach log. May overlap with prospects: check before build whether it is still needed.","Probably nothing; to be confirmed."],
+['workflow_controls','K','new','C','On/off and batch size for each automation','PK workflow','CONFIG cells, manual switches in n8n','Turn any automation off from the CRM',"Control Center, n8n","One row per automation with on/off and batch size. Every database function n8n calls checks its row, so the team can stop any automation from the CRM.","An automation that should be off keeps running."],
+['send_limits','K','new','C','Daily caps per overall, startup, mailbox or sender; temporary boosts; pause','(scope, scope_id, valid_from)','CONFIG caps','Raise or lower deal sharing without touching n8n',"Control Center, n8n senders","Daily caps per overall, startup, mailbox or sender, with optional temporary boosts and pauses. This is how the team raises or lowers deal sharing without touching n8n.","Sharing runs too fast (reputation risk) or too slow (lost deals)."],
+['visibility_sections','L','new','K','The list of things that can be shown or hidden','PK key','new','Adding a new hideable thing is one row',"Founder portal, CRM","The list of things that can be shown or hidden from founders. Adding a new hideable thing is one row.","Visibility controls have nothing to point at."],
+['visibility_template','L','new','K','Default: what every founder sees','section_key','new','One place to set the norm',"Founder portal, CRM","The default: what every founder sees.","All founders see the wrong default."],
+['startup_visibility','L','new','K','Per-founder override of the default','(startup_id, section_key)','new','Different rules for one founder',"Founder portal, CRM","Per-founder override of the default.","A founder sees something the team hid for them."],
+['founder_hidden_items','L','new','K','Hide one deal, investor, meeting or document from one founder','(startup_id, item_type, item_id)','new','Fine control; hidden rows never leave the database',"Founder portal, CRM","Hide one deal, investor, meeting or document from one founder. Hidden rows never leave the database.","A specific item the team hid is shown to the founder."]
+];
+const ST={new:'New',evolved:'Changed',kept:'Kept as is'};
+const IM={C:'Critical',K:'Core',S:'Support'};
+
+/* module map */
+const pos={A:[0,0],B:[1,0],C:[2,0],K:[3,0],L:[0,1],D:[1,1],E:[2,1],F:[3,1],I:[0,2],H:[1,2],G:[2,2],J:[3,2]};
+const BW=250,BH=250,P=345,box=k=>{const[c,r]=pos[k];return{x:20+c*P,y:20+r*P}};
+let ms='<defs><marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>';
+const links=[['B','D','startup_id'],['C','D','investor_id'],['D','E','becomes'],['C','E','investor, contact'],['A','B','founder'],['E','F','deal_id'],['E','G','deal_id'],['E','H','deal_id'],['K','E','caps · pause · hold'],['L','B','per startup']];
+const ends=(a,b)=>{const A=box(a),B=box(b),[ac,ar]=pos[a],[bc,br]=pos[b],dx=bc-ac,dy=br-ar;
+ if(dx&&dy)return[A.x+(dx>0?BW*.88:BW*.12),dy>0?A.y+BH:A.y,B.x+(dx>0?BW*.12:BW*.88),dy>0?B.y:B.y+BH];
+ if(dx)return[dx>0?A.x+BW:A.x,A.y+BH/2,dx>0?B.x:B.x+BW,B.y+BH/2];
+ return[A.x+BW/2,dy>0?A.y+BH:A.y,B.x+BW/2,dy>0?B.y:B.y+BH]};
+links.forEach(([a,b])=>{const[x1,y1,x2,y2]=ends(a,b),r=b==='E'||a==='E';ms+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${r?'lnr':'lnb'}" style="color:var(${r?'--red':'--blue'})" marker-end="url(#ma)"/>`});
+Object.keys(pos).forEach(k=>{const{x,y}=box(k),ts=D.filter(d=>d[1]===k);
+ ms+=`<rect x="${x}" y="${y}" width="${BW}" height="${BH}" rx="10" class="${k==='E'?'bxr':'bxb'}"/>`;
+ ms+=`<text x="${x+16}" y="${y+30}" font-size="17" font-weight="700">${k} · ${esc(M[k][0])}</text>`;
+ const lh=ts.length>10?17:19;
+ ts.forEach((d,i)=>{ms+=`<text x="${x+16}" y="${y+58+i*lh}" font-size="${ts.length>10?13:14}" class="${d[2]==='new'?'tb':''}" font-weight="${d[3]==='C'?600:400}">${esc(d[0])}</text>`})});
+links.forEach(([a,b,l])=>{const[x1,y1,x2,y2]=ends(a,b),r=b==='E'||a==='E';ms+=`<text x="${(x1+x2)/2}" y="${(y1+y2)/2+4}" font-size="13.5" text-anchor="middle" class="halo ${r?'tr':'tb'}" font-weight="600">${esc(l)}</text>`});
+$('modsvg').innerHTML=ms;
+
+/* catalogue */
+let F='all',Q='';
+const render=()=>{
+ const rows=D.filter(d=>(F==='all'||d[2]===F||d[3]===F)&&(!Q||(d[0]+' '+d[6]+' '+d[9]+' '+d[8]).toLowerCase().includes(Q)));
+ $('count').textContent=`${rows.length} of ${D.length} tables shown · ${D.filter(d=>d[2]!=='new').length} exist today, ${D.filter(d=>d[2]==='new').length} are new`;
+ $('cat').innerHTML=Object.keys(M).map(k=>{const r=rows.filter(d=>d[1]===k);if(!r.length)return'';
+  return `<div class="mod"><h3>${k} · ${esc(M[k][0])}</h3><p>${esc(M[k][1])}</p><div class="scroll"><table class="cat stack"><thead><tr><th>Table</th><th>Why it matters</th><th>If it goes wrong</th><th>Used by</th><th>Keys and source</th></tr></thead><tbody>${r.map(d=>`<tr><td><code>${esc(d[0])}</code><br><span class="tag ${d[2]}">${ST[d[2]]}</span></td><td><span class="imp ${d[3]}">${IM[d[3]]}</span><br>${esc(d[9])}</td><td>${esc(d[10])}</td><td>${esc(d[8])}</td><td>${esc(d[5])}<br><span class="mut">from: ${esc(d[6])}</span></td></tr>`).join('')}</tbody></table></div></div>`}).join('')||'<p>No table matches.</p>'};
+document.querySelectorAll('.filter button').forEach(b=>b.addEventListener('click',()=>{F=b.dataset.f;document.querySelectorAll('.filter button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render()}));
+$('q').addEventListener('input',e=>{Q=e.target.value.trim().toLowerCase();render()});
+render();
+
+const ret=[['pipeline_deals','deals','A text copy of PIPELINE with names as keys'],['shares','deal_messages','Each share is a message on a deal'],['replies','deal_events','A reply is an event on a deal'],['docs','doc_requests','Same thing, one place'],['startup_decks','startup_documents','A deck is one document type'],['startup_mis_files','startup_documents','MIS is one document type'],['name_alias','startup_aliases','Same idea, linked by id'],['investor_thesis','investor_criteria','Portal thesis edits go to the one thesis table'],['investor_notifications','notifications','One notice system for everyone'],['portal_meetings','meetings','One meetings table'],['meeting_conclusions','meeting_notes','Notes belong to a meeting'],['pipeline_sync_runs','automation_runs','No sheet sync once the sheet is gone'],['contact_sync_runs','automation_runs','Same'],['ai_runs','automation_runs','One run log']];
+$('retired').innerHTML=ret.map(([a,b,w])=>`<tr><td><code>${esc(a)}</code></td><td><code>${esc(b)}</code></td><td>${esc(w)}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>
