@@ -100,6 +100,39 @@ ssh -N -L 8000:127.0.0.1:8000 -L 54322:127.0.0.1:54322 deploy@svdealflow.io
 Then Studio is at `http://localhost:8000`, and migrations run with
 `DATABASE_URL=postgres://postgres:<password>@127.0.0.1:54322/postgres db/migrate.sh status`.
 
+## Copying the cloud project
+
+`cloud-copy.sh` copies the current cloud Supabase project into this one: the `public` schema
+(as `db/migrations/0001_baseline.sql`), every row in `public`, `auth` and `storage`, and every
+file. Sign-in passwords are stored as hashes, so they copy over and nobody has to reset theirs.
+It is for rehearsals and, once, for cut-over. It refuses to run once `ops.cutover` exists.
+
+One-time setup: the cloud database password goes in `cloud-source.env` (mode 600, never
+committed). Reset it in the Supabase dashboard (Project Settings → Database), then:
+
+```bash
+ssh -t deploy@svdealflow.io 'read -rsp "Cloud database password: " p; echo; printf "PGPASSWORD=%s\n" "$p" >> ~/sidana-db/cloud-source.env; echo Saved.'
+```
+
+The file also holds `PGHOST=db.<project-ref>.supabase.co`, `PGPORT=5432`, `PGUSER=postgres`,
+`PGDATABASE=postgres` and `PGSSLMODE=require`. The cloud's file storage is read with the app's
+own service key from `/srv/sidana/app.env`.
+
+```bash
+./cloud-copy.sh copy       # wipe the copy here and copy everything again (a few minutes)
+./cloud-copy.sh compare    # row counts and files, cloud vs here
+./cloud-copy.sh schema     # the cloud's public schema, to check or refresh 0001
+```
+
+The copy stops before changing anything if the cloud's schema no longer matches `0001`
+(someone ran a migration there). Its log is `backups/cloud-copy/copy.log`. The data dump is
+deleted when the copy finishes.
+
+**Cut-over day:** pause n8n (CONFIG!B19) and put the portal in maintenance first, so nothing
+writes to the cloud during the copy. Run `copy`, check `compare` shows no differences, point the
+app at `db.svdealflow.io`, then `create table ops.cutover (at timestamptz default now())` so the
+copy can never run again over live data.
+
 ## Backups
 
 Three layers, all in Backblaze B2 bucket `sidana-backups`, all encrypted before they leave the
