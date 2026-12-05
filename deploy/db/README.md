@@ -12,7 +12,7 @@ Internet ──HTTPS──▶ nginx ──┬──▶ portal app               
 Team ──SSH tunnel──▶ 127.0.0.1:8000 (Studio)   127.0.0.1:54322 (Postgres, for migrations)
 ```
 
-Everything here lives in `/srv/sidana-db` on the server, separate from the app in `/srv/sidana`.
+Everything here lives in `/home/deploy/sidana-db` on the server, separate from the app in `/srv/sidana`. It sits in the `deploy` user's home so no root access is needed to run or maintain it.
 
 ## What runs, and what doesn't
 
@@ -38,7 +38,7 @@ logs/analytics stack. Worst case all caps together are about 4.9 GB, leaving roo
 - **nginx forwards only these paths** on the database subdomain: `/auth/v1/`, `/rest/v1/`,
   `/storage/v1/`, `/realtime/v1/`. Everything else, notably `/pg/` (full database access through
   postgres-meta), `/api/mcp`, `/realtime/v1/api/` and the Studio pages, returns 404.
-- **Secrets stay on the server** in `/srv/sidana-db/.env` (`chmod 600`). They never go in git.
+- **Secrets stay on the server** in `/home/deploy/sidana-db/.env` (`chmod 600`). They never go in git.
 - **Versions are pinned** (`fetch-upstream.sh`). No `latest` tags.
 
 ## First install
@@ -51,10 +51,9 @@ Take a Hostinger snapshot of the VPS first.
    ```
 2. **Copy the pinned upstream files and our override:**
    ```bash
-   sudo mkdir -p /srv/sidana-db && sudo chown deploy: /srv/sidana-db   # needs the VPS owner
-   deploy/db/fetch-upstream.sh /srv/sidana-db
+   deploy/db/fetch-upstream.sh /home/deploy/sidana-db
    ```
-3. **Settings and keys.** In `/srv/sidana-db`:
+3. **Settings and keys.** In `/home/deploy/sidana-db`:
    ```bash
    cp .env.example .env && chmod 600 .env
    sh utils/generate-keys.sh --update-env     # new JWT secret, API keys, passwords

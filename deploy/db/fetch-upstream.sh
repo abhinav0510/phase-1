@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copies Supabase's official self-hosting files, at the pinned release, into a target folder
-# (default /srv/sidana-db), then puts our override next to them.
+# (default /home/deploy/sidana-db), then puts our override next to them.
 #
 #   deploy/db/fetch-upstream.sh [target-dir]
 #
@@ -10,7 +10,7 @@ set -euo pipefail
 
 TAG=self-hosted/v0.8.6
 COMMIT=d65dacdb74d173f73839c98c09d74ddcc88a6502
-TARGET=${1:-/srv/sidana-db}
+TARGET=${1:-/home/deploy/sidana-db}
 HERE=$(cd "$(dirname "$0")" && pwd)
 
 if [[ -d "$TARGET/volumes/db/data" ]]; then
