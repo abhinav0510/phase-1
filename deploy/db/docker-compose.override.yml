@@ -39,6 +39,13 @@ services:
     logging: *logging
 
   auth:
+    environment:
+      # Investor sign-in with Google. The values live in .env (never in git); the Google
+      # OAuth client must list ${API_EXTERNAL_URL}/callback as an authorized redirect URI.
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${GOOGLE_ENABLED:-false}
+      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_SECRET:-}
+      GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: ${API_EXTERNAL_URL}/callback
     mem_limit: 256m
     logging: *logging
 

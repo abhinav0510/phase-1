@@ -62,9 +62,17 @@ Take a Hostinger snapshot of the VPS first.
    - `COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml` (**required**: upstream sets
      only the first file, which would skip our override)
    - `SUPABASE_PUBLIC_URL=https://<db subdomain>` and `API_EXTERNAL_URL=https://<db subdomain>/auth/v1`
-   - `SITE_URL=https://svdealflow.io`, `ADDITIONAL_REDIRECT_URLS=https://svdealflow.io/reset-password`
-   - `DISABLE_SIGNUP=true` (accounts are created by the team, as today)
-   - SMTP settings, so password-reset emails send
+   - `SITE_URL=https://svdealflow.io`,
+     `ADDITIONAL_REDIRECT_URLS=https://svdealflow.io/reset-password,https://svdealflow.io/auth/callback**`
+     (the second is where investors land after Google sign-in)
+   - `DISABLE_SIGNUP=false`, as in the cloud project: an investor's first Google sign-in creates
+     their account. The app only lets in accounts that have an `app_users` row, which
+     `/auth/callback` creates for investors with portal access.
+   - `GOOGLE_ENABLED=true`, `GOOGLE_CLIENT_ID`, `GOOGLE_SECRET`: the Google OAuth client the cloud
+     project uses, with `https://db.svdealflow.io/auth/v1/callback` added to its authorized
+     redirect URIs in Google Cloud. The override passes them to auth.
+   - SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL`,
+     `SMTP_SENDER_NAME`), so password-reset emails send
    - `DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD` for Studio
 4. **Backups before first start** (see Backups below): create `pgbackrest.env` from
    `pgbackrest.env.example` (`chmod 600`), then build the images:
