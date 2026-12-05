@@ -72,8 +72,17 @@ Take a Hostinger snapshot of the VPS first.
    docker compose config | grep -A2 published   # every port must show host_ip 127.0.0.1
    ```
 5. **Start:** `docker compose up -d`, then `docker compose ps` until all are healthy.
-6. **nginx and HTTPS for the subdomain:** see the app's `deploy/README.md` (added in the next
-   change, together with the path allow-list).
+6. **nginx and HTTPS for the subdomain.** The app stack's nginx joins `sidana-edge` and serves
+   `db.<domain>` with the path allow-list in `deploy/nginx/snippets/db.conf`. It ships with a
+   normal app release. After that release, add the subdomain to the certificate once:
+   ```bash
+   cd /srv/sidana && ./scripts/dc.sh run --rm --no-deps --entrypoint certbot certbot certonly \
+     --webroot -w /var/www/certbot -d svdealflow.io -d www.svdealflow.io -d db.svdealflow.io \
+     --expand --non-interactive
+   ./scripts/dc.sh exec nginx nginx -s reload
+   ```
+   Check: `curl -s https://db.svdealflow.io/auth/v1/health -H "apikey: <anon key>"` returns 200,
+   and `https://db.svdealflow.io/pg/tables` returns 404.
 
 ## Reaching it from your Mac
 
