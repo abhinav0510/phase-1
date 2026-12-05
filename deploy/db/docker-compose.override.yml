@@ -15,6 +15,8 @@
 #   - Every container gets a memory cap so the database can never starve the website.
 #   - Postgres is tuned for this server (8 GB RAM shared with the app).
 #   - Logs rotate, as in the app stack.
+#   - Postgres runs from our image (postgres.Dockerfile: upstream + pgBackRest) and archives
+#     every change to B2 (pgbackrest.conf, README: Backups).
 name: sidana-db
 
 x-logging: &logging
@@ -62,6 +64,14 @@ services:
     logging: *logging
 
   db:
+    image: sidana/postgres-pgbackrest:17.6.1.136
+    env_file:
+      - path: pgbackrest.env
+        required: true
+    volumes:
+      - ./pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro
+      - pgbackrest-spool:/var/spool/pgbackrest
+      - pgbackrest-log:/var/log/pgbackrest
     ports:
       - "127.0.0.1:54322:5432/tcp"
     mem_limit: 2560m
@@ -84,6 +94,14 @@ services:
       - max_connections=100
       - -c
       - idle_in_transaction_session_timeout=60s
+      # Continuous archiving: a finished WAL file goes to pgBackRest, and a quiet database
+      # still closes one every 5 minutes, so at most ~5 minutes of changes are at risk.
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=/usr/bin/pgbackrest --stanza=sidana archive-push %p
+      - -c
+      - archive_timeout=300
     logging: *logging
 
   # Not used: kept out of the stack.
@@ -93,6 +111,10 @@ services:
     profiles: ["disabled"]
   supavisor:
     profiles: ["disabled"]
+
+volumes:
+  pgbackrest-spool:
+  pgbackrest-log:
 
 networks:
   edge:
