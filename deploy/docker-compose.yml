@@ -52,6 +52,10 @@ services:
       - ./nginx/05-select-site.sh:/docker-entrypoint.d/05-select-site.sh:ro
       - certs:/etc/letsencrypt:ro
       - acme:/var/www/certbot:ro
+    # "edge" reaches the self-hosted database's API gateway (deploy/db).
+    networks:
+      - default
+      - edge
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/nginx-health || exit 1"]
       interval: 15s
@@ -91,6 +95,12 @@ services:
     security_opt:
       - no-new-privileges:true
     logging: *logging
+
+networks:
+  # Created once on the server: docker network create sidana-edge (deploy/db/README.md).
+  edge:
+    name: sidana-edge
+    external: true
 
 volumes:
   certs:

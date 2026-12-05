@@ -22,3 +22,9 @@ services:
   nginx:
     volumes:
       - ../.ci-certs:/etc/letsencrypt:ro
+
+# CI has no database stack, so Compose creates the network itself.
+networks:
+  edge:
+    name: sidana-edge-ci
+    external: false

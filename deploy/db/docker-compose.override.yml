@@ -1,0 +1,100 @@
+# Our changes on top of Supabase's official self-hosting files.
+#
+# Upstream: github.com/supabase/supabase, folder docker/, tag self-hosted/v0.8.6
+# (commit d65dacdb74d173f73839c98c09d74ddcc88a6502, 30 Nov 2026). fetch-upstream.sh copies it
+# next to this file; Compose reads docker-compose.yml first, then this file on top.
+#
+# What this file changes, and why:
+#   - Nothing is published to the internet. The API gateway and Postgres listen on 127.0.0.1
+#     only; nginx reaches the gateway over the shared "sidana-edge" network and exposes just
+#     the paths the app needs (see deploy/db/README.md). Studio is reached by SSH tunnel.
+#   - Left out: edge functions (unused), image transformation + imgproxy (unused), the
+#     connection pooler (nothing connects to Postgres directly; it would also publish ports
+#     5432/6543 on every interface). The logs/analytics stack is a separate upstream file we
+#     don't load.
+#   - Every container gets a memory cap so the database can never starve the website.
+#   - Postgres is tuned for this server (8 GB RAM shared with the app).
+#   - Logs rotate, as in the app stack.
+name: sidana-db
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  studio:
+    mem_limit: 512m
+    logging: *logging
+
+  api-gw:
+    ports: !override
+      - "127.0.0.1:8000:8000/tcp"
+    networks:
+      edge: {}
+    mem_limit: 256m
+    logging: *logging
+
+  auth:
+    mem_limit: 256m
+    logging: *logging
+
+  rest:
+    mem_limit: 256m
+    logging: *logging
+
+  realtime:
+    mem_limit: 512m
+    logging: *logging
+
+  storage:
+    depends_on: !override
+      db:
+        condition: service_healthy
+    environment:
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+    mem_limit: 384m
+    logging: *logging
+
+  meta:
+    mem_limit: 256m
+    logging: *logging
+
+  db:
+    ports:
+      - "127.0.0.1:54322:5432/tcp"
+    mem_limit: 2560m
+    shm_size: 256m
+    command: !override
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - log_min_messages=fatal
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1536MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - max_connections=100
+      - -c
+      - idle_in_transaction_session_timeout=60s
+    logging: *logging
+
+  # Not used: kept out of the stack.
+  imgproxy:
+    profiles: ["disabled"]
+  functions:
+    profiles: ["disabled"]
+  supavisor:
+    profiles: ["disabled"]
+
+networks:
+  edge:
+    name: sidana-edge
+    external: true

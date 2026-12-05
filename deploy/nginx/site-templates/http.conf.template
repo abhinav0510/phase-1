@@ -14,3 +14,13 @@ server {
   include /etc/nginx/snippets/internal.conf;
   include /etc/nginx/snippets/app.conf;
 }
+
+# The database API host: only certificate checks until HTTPS is on.
+server {
+  listen 80;
+  server_name db.${DOMAIN};
+  include /etc/nginx/snippets/internal.conf;
+  location / {
+    return 404;
+  }
+}

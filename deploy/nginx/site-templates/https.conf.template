@@ -17,6 +17,16 @@ server {
   }
 }
 
+# The database API host. Redirects to HTTPS, but still answers certificate checks.
+server {
+  listen 80;
+  server_name db.${DOMAIN};
+  include /etc/nginx/snippets/internal.conf;
+  location / {
+    return 301 https://db.${DOMAIN}$request_uri;
+  }
+}
+
 server {
   listen 443 ssl default_server;
   server_name _;
@@ -46,4 +56,16 @@ server {
   add_header Strict-Transport-Security "max-age=31536000" always;
 
   include /etc/nginx/snippets/app.conf;
+}
+
+# The database API (self-hosted Supabase, deploy/db). Shares the site's certificate, which
+# covers db.${DOMAIN} once scripts/init-tls.sh (or the expand step in deploy/db/README.md) has run.
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name db.${DOMAIN};
+
+  add_header Strict-Transport-Security "max-age=31536000" always;
+
+  include /etc/nginx/snippets/db.conf;
 }
