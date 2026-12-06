@@ -87,3 +87,56 @@ data needs rewriting. Files are copied by `cloud-copy.sh`.
 ## 6. Afterwards
 
 Keep the cloud project untouched for at least a week as a fallback, then pause it.
+
+## 7. Prepared n8n drafts (6 Dec 2026)
+
+The address change is saved as an unpublished draft in 32 of the 33 workflows (94 URL fields);
+live versions were not touched. **Don't publish any of these before cut-over day**: that would
+send the live workflow to the new address early (it would fail there, since the credential still
+holds the cloud key). If someone edits one of them in the meantime, check its draft still has
+the new address before publishing.
+
+On the day: update the "Supabase service" credential to the self-hosted service key, then
+publish each draft below (draft version id given so the right one is published).
+
+| Workflow id | Active | Draft version to publish |
+|---|---|---|
+| `2MG95rlJDoFNz8tJ` | yes | `9eaaf0a5-03d1-460e-842d-b7780169b1b1` |
+| `5O5QL6nKfzezPyZS` | yes | `db86b6b7-0588-44d3-a903-33c713e3af7b` |
+| `CURnR40YSaT1H9se` | yes | `c055310a-b66c-4729-b0f9-423a59707700` |
+| `I8VWdHLb6fxhciqN` | yes | `9acf1c6a-6adf-454d-8a25-6d9b8ee5e431` |
+| `oTKgX3jG0Jbt7kzZ` | yes | `c1d5f965-89c3-44db-ae6b-fb9564a1c83e` |
+| `vRcs2Zuy78etLoxq` | yes | `7fdb558c-e8b5-4bbf-86d8-1cc29eceeb35` |
+| `HgA7X7lgkGBVGLWQ` | yes | `fbb8f6d7-5324-4ee0-a025-f0bd48f23d30` |
+| `OiHvfYKKK9mOld2g` | yes | `0fae9eec-e495-4b07-b2a0-649639b6b720` |
+| `SPU0MqV7XNDBHkSw` | yes | `7bc1ec43-587d-4e6d-8357-a2b1fc1823f4` |
+| `TJUMpe2il97RIJi3` | yes | `b6c54941-2419-473f-89f2-2454937932b1` |
+| `jbrwBYNl17XAQClL` | yes | `97e6dd47-7f12-4646-8924-59043f70797b` |
+| `n3NnZ386C0P9HNxc` | yes | `674ee95c-4122-4a71-b1cc-bb34c382f7f1` |
+| `BAkgem7Zu6uVyoFL` | yes | `582b7c6a-0a2d-4bb1-a9c7-286348555c84` |
+| `GFUrk8nPz8mAEom3` | yes | `11b63ef2-3112-49dd-8d84-3b67191853a9` |
+| `zwxXecdM2YFCmbch` | yes | `2a7df237-7f62-48be-8d87-908557cc0b7f` |
+| `gS9DXz4E3gMzcXYP` | yes | `e0494ff9-1165-436c-91b5-0b81f68d997a` |
+| `vn3VUsPZNK9HmCSP` | yes | `f1822e1f-12a1-4cde-b562-aa1fc4a5d5bd` |
+| `ei7SzU72v9yMeXS9` | no | `959d6468-128d-4b46-bd8b-9a8f357a6a5f` |
+| `sLJSEji6ZYEMS8WK` | no | `a3d1f1d9-6263-460e-ac39-cb4d254ae20d` |
+| `yJifAQrPBKFZySkM` | no | `e41cca54-a647-43b7-bdbd-f20ef7d9135e` |
+| `yLfnVZLt5aAnt8Va` | no | `18ef46f8-a1f2-43ed-bc59-e215e6939883` |
+| `E0gqCqlYwhB7RZNm` | no | `898cf9ee-e385-4a1b-a8b0-04df5de63196` |
+| `vqoN8ForLrKlDvkn` | no | `2ea4630d-5675-4cd2-8de0-f88b24557aad` |
+| `LAXfAiTAFAVb4V5D` | no | `5914d2bc-9753-4766-b759-1ac9d36472de` |
+| `NDKBVErfeGQr2m3e` | no | `f4a7b09d-0cb5-4a2f-a2e8-f19963eab360` |
+| `5EbpG3nMUfRgAp9A` | no | `c5d27df7-7512-4b81-afef-941b7fa18561` |
+| `PnxcEaAPJxfQQ3sI` | no | `fabcdc78-10a0-4de5-8910-c6935354ceed` |
+| `funHcdvs4dhxXnii` | no | `b39425be-c05e-48c4-8cbd-f80dca64b5f2` |
+| `mfzT9qd8PymrWlGG` | no | `a4ec22aa-9ac9-4ebe-b9ac-bf620a5c0e55` |
+| `Ix9D2oL6zn0Fieoo` | no | `4b70ffee-4c4d-4879-b75c-c17e0db68db2` |
+| `XZwKnnFk5IKTHyLf` | no | `1a028d1c-5ccc-40f9-bfd5-a4562f6f4469` |
+| `jEp9SLADiI1DThe1` | no | `652093ed-0bd2-49d3-89fa-1418681c8225` |
+
+Inactive ones need no publish; their saved definition already has the new address.
+
+**Not drafted: AGENT TOOL work queue `kmrpGbUgsaUI5Bjz`.** Its unpublished draft already had
+unrelated broken changes (a typo in the "Fetch threads" URL, a lost trigger input setting,
+missing code-node modes). On the day, restore its live version as the draft, change the one URL
+("Fetch threads"), then publish.
