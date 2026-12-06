@@ -9,3 +9,5 @@
 *.ico binary
 *.woff binary
 *.woff2 binary
+# Migrations are stored byte for byte: 0001 must match the cloud dump exactly, CRLFs included.
+db/migrations/*.sql -text

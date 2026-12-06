@@ -62,9 +62,17 @@ Take a Hostinger snapshot of the VPS first.
    - `COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml` (**required**: upstream sets
      only the first file, which would skip our override)
    - `SUPABASE_PUBLIC_URL=https://<db subdomain>` and `API_EXTERNAL_URL=https://<db subdomain>/auth/v1`
-   - `SITE_URL=https://svdealflow.io`, `ADDITIONAL_REDIRECT_URLS=https://svdealflow.io/reset-password`
-   - `DISABLE_SIGNUP=true` (accounts are created by the team, as today)
-   - SMTP settings, so password-reset emails send
+   - `SITE_URL=https://svdealflow.io`,
+     `ADDITIONAL_REDIRECT_URLS=https://svdealflow.io/reset-password,https://svdealflow.io/auth/callback**`
+     (the second is where investors land after Google sign-in)
+   - `DISABLE_SIGNUP=false`, as in the cloud project: an investor's first Google sign-in creates
+     their account. The app only lets in accounts that have an `app_users` row, which
+     `/auth/callback` creates for investors with portal access.
+   - `GOOGLE_ENABLED=true`, `GOOGLE_CLIENT_ID`, `GOOGLE_SECRET`: the Google OAuth client the cloud
+     project uses, with `https://db.svdealflow.io/auth/v1/callback` added to its authorized
+     redirect URIs in Google Cloud. The override passes them to auth.
+   - SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL`,
+     `SMTP_SENDER_NAME`), so password-reset emails send
    - `DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD` for Studio
 4. **Backups before first start** (see Backups below): create `pgbackrest.env` from
    `pgbackrest.env.example` (`chmod 600`), then build the images:
@@ -99,6 +107,39 @@ ssh -N -L 8000:127.0.0.1:8000 -L 54322:127.0.0.1:54322 deploy@svdealflow.io
 
 Then Studio is at `http://localhost:8000`, and migrations run with
 `DATABASE_URL=postgres://postgres:<password>@127.0.0.1:54322/postgres db/migrate.sh status`.
+
+## Copying the cloud project
+
+`cloud-copy.sh` copies the current cloud Supabase project into this one: the `public` schema
+(as `db/migrations/0001_baseline.sql`), every row in `public`, `auth` and `storage`, and every
+file. Sign-in passwords are stored as hashes, so they copy over and nobody has to reset theirs.
+It is for rehearsals and, once, for cut-over. It refuses to run once `ops.cutover` exists.
+
+One-time setup: the cloud database password goes in `cloud-source.env` (mode 600, never
+committed). Reset it in the Supabase dashboard (Project Settings → Database), then:
+
+```bash
+ssh -t deploy@svdealflow.io 'read -rsp "Cloud database password: " p; echo; printf "PGPASSWORD=%s\n" "$p" >> ~/sidana-db/cloud-source.env; echo Saved.'
+```
+
+The file also holds `PGHOST=db.<project-ref>.supabase.co`, `PGPORT=5432`, `PGUSER=postgres`,
+`PGDATABASE=postgres` and `PGSSLMODE=require`. The cloud's file storage is read with the app's
+own service key from `/srv/sidana/app.env`.
+
+```bash
+./cloud-copy.sh copy       # wipe the copy here and copy everything again (a few minutes)
+./cloud-copy.sh compare    # row counts and files, cloud vs here
+./cloud-copy.sh schema     # the cloud's public schema, to check or refresh 0001
+```
+
+The copy stops before changing anything if the cloud's schema no longer matches `0001`
+(someone ran a migration there). Its log is `backups/cloud-copy/copy.log`. The data dump is
+deleted when the copy finishes.
+
+**Cut-over day:** pause n8n (CONFIG!B19) and put the portal in maintenance first, so nothing
+writes to the cloud during the copy. Run `copy`, check `compare` shows no differences, point the
+app at `db.svdealflow.io`, then `create table ops.cutover (at timestamptz default now())` so the
+copy can never run again over live data.
 
 ## Backups
 

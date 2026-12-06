@@ -1,3 +1,3 @@
-# Small helper image for the recovery kit: age encrypts it, rclone copies it to B2.
+# Small helper image: age + rclone for the recovery kit (to B2), curl + jq for cloud-copy.sh.
 FROM alpine:3.23
-RUN apk add --no-cache age rclone jq
+RUN apk add --no-cache age rclone jq curl
