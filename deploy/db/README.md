@@ -130,6 +130,7 @@ own service key from `/srv/sidana/app.env`.
 ./cloud-copy.sh copy       # wipe the copy here and copy everything again (a few minutes)
 ./cloud-copy.sh compare    # row counts and files, cloud vs here
 ./cloud-copy.sh schema     # the cloud's public schema, to check or refresh 0001
+./cloud-copy.sh late       # cut-over: rows the cloud changed after the last copy started
 ```
 
 The copy stops before changing anything if the cloud's schema no longer matches `0001`

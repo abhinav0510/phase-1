@@ -140,3 +140,95 @@ Inactive ones need no publish; their saved definition already has the new addres
 unrelated broken changes (a typo in the "Fetch threads" URL, a lost trigger input setting,
 missing code-node modes). On the day, restore its live version as the draft, change the one URL
 ("Fetch threads"), then publish.
+
+## 8. Switch-over steps
+
+Rehearsed 9 Dec 2026 on the practice copy: the copy took 26 s (79 tables, 110,147 rows, 11 files, every
+count matching), and a production build of the app pointed at `db.svdealflow.io` loaded the team,
+founder and investor pages with real data and no errors. App releases take 3–4 minutes.
+
+**When:** a Saturday, starting 07:00 IST. Deal sharing already pauses on Saturdays, and the work must
+finish before the Weekly Founder Update at 10:00 IST. Expected length: under 1 hour.
+
+**Who:** the developer runs every step; the person holding the n8n login does step 6a.
+
+### Before the day (all must be done)
+
+| # | Check | How to confirm |
+|---|---|---|
+| P1 | Google sign-in redirect added in Google Cloud | The authorize link no longer shows `redirect_uri_mismatch` |
+| P2 | SMTP set on the new auth (`SMTP_*` in `~/sidana-db/.env`) | A password-reset email arrives |
+| P3 | One n8n workflow tested against the new server with a test credential | Run succeeds, rows appear here |
+| P4 | n8n drafts still intact | Each workflow's draft version id still matches §7 (nobody edited it) |
+| P5 | Users told: a banner announcement for Saturday 07:00–08:30 IST, and that everyone signs in again once | Banner visible on the portal |
+| P6 | Weekly app backup: point at the new database or retire it | `/srv/sidana/backup.env` updated, or its cron line removed |
+| P7 | No pull request merged into `main` on the day (every merge releases the app) | — |
+
+### On the day
+
+Write down the time of each step in the log at the end of this file.
+
+1. **Pause (07:00).** Set CONFIG!B19 (GLOBAL_PAUSE) to `cutover`, re-read the cell, and check no sender
+   is running in n8n.
+2. **Record the way back.** Note the app's current release: `grep APP_TAG /srv/sidana/release.env`.
+   Copy `/srv/sidana/app.env` to `app.env.bak-cutover`. Note the live version id of each of the 33
+   workflows in §7.
+3. **Point the app's settings at the new server** (nothing changes for users until step 5):
+   - GitHub, environment `production`: `NEXT_PUBLIC_SUPABASE_URL=https://db.svdealflow.io` and
+     `NEXT_PUBLIC_SUPABASE_ANON_KEY` = the new anon key, piped from the server, never typed:
+     `ssh deploy@svdealflow.io "grep ^ANON_KEY= ~/sidana-db/.env | cut -d= -f2-" | gh variable set NEXT_PUBLIC_SUPABASE_ANON_KEY --env production`
+   - `/srv/sidana/app.env`: the same two values and `SUPABASE_SERVICE_ROLE_KEY` = the new service key.
+4. **Copy (about 30 s).** `cd ~/sidana-db && ./cloud-copy.sh copy`. It must end with "every count matches"
+   and "files match". If not: stop, un-pause, investigate (nothing has switched yet).
+5. **Release the app (3–4 min), straight after the copy.** `gh workflow run Deploy` (no tag = build `main`
+   with the new settings). Wait for it to finish; its smoke test must pass.
+6. **Switch n8n (about 10 min).**
+   1. In n8n, edit the credential "Supabase service": replace the cloud service key with the new one
+      everywhere it appears (copy it with
+      `ssh deploy@svdealflow.io "grep ^SERVICE_ROLE_KEY= ~/sidana-db/.env | cut -d= -f2-" | pbcopy`).
+   2. Publish the 17 active drafts in §7. The 15 inactive ones need nothing.
+   3. AGENT TOOL work queue `kmrpGbUgsaUI5Bjz`: restore its live version as the draft, change the
+      "Fetch threads" URL, publish.
+7. **Mark the new database as live.** `create table ops.cutover (at timestamptz default now());` From now
+   on `cloud-copy.sh copy` refuses to run, so the live data can never be overwritten by a copy.
+8. **Catch late writes.** `./cloud-copy.sh late` lists what the cloud changed after the copy started.
+   - Expected and harmless: the sync tables (`pipeline_deals`, `pipeline_sync_runs`, `startups`,
+     `investors`, `startup_contacts`, `startup_decks`, `startup_match_profile`, `contact_sync_runs`,
+     `mail_log`, `cal_events`, `meeting_conclusions`). The next n8n run refills them from the sheet,
+     Gmail and the calendars.
+   - Anything else (chat, notifications, portal access, investor theses or interest, portal meetings,
+     weekly reports, sign-in accounts): copy those rows across by hand before un-pausing.
+9. **Check (about 15 min).**
+   - Sign in on `https://svdealflow.io` as a team member, a founder and an investor (email, and Google
+     for an investor). The main pages load with real numbers.
+   - Upload and view a file (a startup logo).
+   - n8n: run SYNC-PIPELINE from its webhook and one hourly sync; both succeed and write here. Run the
+     MAIL-HISTORY and CAL-SYNC backfill for today.
+   - Request a password reset; the email arrives.
+10. **Full backup.** `~/sidana-db/backup/pg-backup.sh full`.
+11. **Finish.** Clear CONFIG!B19 (re-read it), remove the banner, note the end time.
+
+### Going back (any step before 11, about 10 minutes)
+
+1. Keep CONFIG!B19 paused.
+2. GitHub `production` variables back to the cloud values; `app.env.bak-cutover` back to `app.env`.
+3. `gh workflow run Deploy -f tag=<APP_TAG from step 2>`: re-releases the previous image, which already
+   holds the cloud address (no rebuild, about 1 minute).
+4. n8n: put the cloud key back in "Supabase service" and republish the live versions noted in step 2.
+5. Anything written to the new database after step 5 is not in the cloud: list it the same way
+   (`late`, run against the new side) and decide row by row. `drop table ops.cutover` only if the
+   switch will be retried later.
+
+### After the day
+
+| When | What |
+|---|---|
+| Monday | Watch the first sending day: senders, replies, matching and the portal numbers |
+| +1 week | Delete `~/sidana-db/cloud-source.env`; replace the Google client secret; pause the cloud project (keep it, don't delete) |
+| +1 month | Delete the cloud project once nobody has needed it |
+
+### Log
+
+| Step | Planned | Actual | Notes |
+|---|---|---|---|
+| | | | |
