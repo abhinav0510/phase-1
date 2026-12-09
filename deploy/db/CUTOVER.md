@@ -147,7 +147,7 @@ Rehearsed 9 Dec 2026 on the practice copy: the copy took 26 s (79 tables, 110,14
 count matching), and a production build of the app pointed at `db.svdealflow.io` loaded the team,
 founder and investor pages with real data and no errors. App releases take 3–4 minutes.
 
-**When:** moved by the client to **Wednesday 9 Dec 2026, after office hours** (start time to be confirmed). Originally planned for a Saturday 07:00 IST. Expected length: under 1 hour.
+**When:** moved by the client to **Wednesday 9 Dec 2026, after office hours, starting 23:00 IST**. Originally planned for a Saturday 07:00 IST. Expected length: under 1 hour.
 
 **Who:** the developer runs every step; the person holding the n8n login does step 6a.
 
