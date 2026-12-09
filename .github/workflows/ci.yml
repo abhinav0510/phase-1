@@ -91,7 +91,7 @@ jobs:
       - name: Apply every migration to an empty database, the way the server does
         run: |
           # The database sees itself at its container address; confirm that host up front.
-          MIGRATE_CONFIRM=$(psql "$DATABASE_URL" -XAtc "select inet_server_addr()") db/migrate.sh apply
+          MIGRATE_CONFIRM=$(psql "$DATABASE_URL" -XAtc "select host(inet_server_addr())") db/migrate.sh apply
       - name: Applying again changes nothing
         run: db/migrate.sh plan | grep -q 'Would apply 0 file'
       - name: Add made-up test rows
