@@ -156,7 +156,7 @@ finish before the Weekly Founder Update at 10:00 IST. Expected length: under 1 h
 
 | # | Check | How to confirm |
 |---|---|---|
-| P1 | Google sign-in redirect added in Google Cloud | The authorize link no longer shows `redirect_uri_mismatch` |
+| P1 | Google sign-in redirect added in Google Cloud | **Done 9 Dec:** `https://db.svdealflow.io/auth/v1/callback` added to the client (the cloud URI is kept until after the switch); the authorize link now opens Google's sign-in page instead of `redirect_uri_mismatch`. Remove the cloud URI and rotate the secret after the switch. |
 | P2 | SMTP set on the new auth (`SMTP_*` in `~/sidana-db/.env`) | A password-reset email arrives |
 | P3 | One n8n workflow tested against the new server with a test credential | **Done 9 Dec:** a throwaway workflow read 3 `startups` rows from `db.svdealflow.io` (HTTP 200) with the Custom Auth credential "Custom Auth account" (description "Supabase self hosted testing"), then was archived. Delete that credential after the switch. |
 | P4 | n8n drafts still intact | Each workflow's draft version id still matches §7 (nobody edited it) |
