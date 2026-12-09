@@ -3,6 +3,7 @@
 #
 #   ./run.sh <database>                 take a fresh snapshot of the Pilot sheet and load it
 #   ./run.sh <database> <snapshot-id>   re-load an earlier snapshot (re-runnable, same result)
+#   ./run.sh <database> --xlsx <file>   load a downloaded copy of the sheet (File > Download > .xlsx)
 #
 # Reads the sheet with the read-only service account in ~/sidana-db/sheet-reader.json, keeps the
 # snapshot file here (owner-only; it holds contact details, never copy it off the server), lands it
@@ -20,8 +21,16 @@ key=${SHEET_KEY:-$here/../sheet-reader.json}
 umask 077
 mkdir -p "$here/snapshots"
 
-snap=${2:-$(date -u +%Y%m%dT%H%M%SZ)}
-file=$here/snapshots/$snap.ndjson
+if [[ ${2:-} == --xlsx ]]; then
+  src=${3:?usage: run.sh <database> --xlsx <file>}
+  snap=xlsx-$(date -u +%Y%m%dT%H%M%SZ)
+  file=$here/snapshots/$snap.ndjson
+  echo "Reading the downloaded sheet $src ..."
+  python3 "$here/xlsx-to-ndjson.py" "$src" "$file"
+else
+  snap=${2:-$(date -u +%Y%m%dT%H%M%SZ)}
+  file=$here/snapshots/$snap.ndjson
+fi
 if [[ ! -f $file ]]; then
   [[ -r $key ]] || { echo "No sheet key at $key" >&2; exit 2; }
   echo "Reading the Pilot sheet (read-only) ..."
@@ -33,6 +42,7 @@ c=supabase-db
 docker exec -u postgres "$c" sh -c 'mkdir -p /tmp/loader && chmod 700 /tmp/loader'
 docker cp "$file" "$c:/tmp/loader/snap.ndjson"
 docker cp "$here/transform.sql" "$c:/tmp/loader/transform.sql"
+docker exec -u root "$c" chown -R postgres /tmp/loader
 trap 'docker exec -u postgres "$c" rm -rf /tmp/loader' EXIT
 
 psql=(docker exec -i -u postgres "$c" psql -h /var/run/postgresql -U supabase_admin -X -q

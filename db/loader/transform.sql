@@ -78,11 +78,26 @@ create or replace function migration.team_id(t text) returns smallint
     (select id from public.team_members where lower(display_name) = migration.norm(t)),
     (select team_member_id from migration.team_alias where alias = migration.norm(t))) $$;
 
+-- Letters and digits only: 'Twil Tech' = 'TwilTech' = 'twil-tech'.
+create or replace function migration.key(t text) returns text
+  language sql immutable as $$ select nullif(regexp_replace(lower(coalesce(t, '')), '[^a-z0-9]', '', 'g'), '') $$;
+
+-- Exact name, then a known alias, then the letters-and-digits key if exactly one startup has it.
 create or replace function migration.startup_id(t text) returns bigint
   language sql stable as $$
   select coalesce(
     (select id from public.startups where lower(btrim(name)) = migration.norm(t)),
-    (select startup_id from public.startup_aliases where lower(alias) = migration.norm(t))) $$;
+    (select startup_id from public.startup_aliases where lower(alias) = migration.norm(t)),
+    (select min(id) from public.startups where migration.key(name) = migration.key(t)
+      having count(*) = 1)) $$;
+
+-- Same for investors (the sheet's investor label, as today's sync stores it in investors.name).
+create or replace function migration.investor_id(t text) returns bigint
+  language sql stable as $$
+  select coalesce(
+    (select id from public.investors where lower(btrim(name)) = migration.norm(t)),
+    (select min(id) from public.investors where migration.key(name) = migration.key(t)
+      having count(*) = 1)) $$;
 
 -- ---------- the run ----------
 
@@ -158,16 +173,18 @@ begin
   select p_snapshot, 'STARTUPS', sheet_row, 'warning', 'raise_unreadable',
          'Raise amount could not be read as INR crore; kept as written only', migration.cell(cells, 'raise_inr_cr')
     from s_in where sid is not null and migration.cell(cells, 'raise_inr_cr') is not null
-     and migration.to_cr(migration.cell(cells, 'raise_inr_cr')) is null;
+     and migration.to_cr(migration.cell(cells, 'raise_inr_cr')) is null
+     and migration.cell(cells, 'raise_inr_cr') !~* '^\s*(undisclosed|n/?a|tbd|-)\s*$';
 
   insert into migration.id_map
-  select 'STARTUPS', migration.norm(migration.cell(cells, 'startup')), 'startups', sid, p_snapshot
-    from s_in where sid is not null
+  select distinct on (1, 2) 'STARTUPS', migration.norm(migration.cell(cells, 'startup')), 'startups', sid, p_snapshot
+    from s_in where sid is not null order by 1, 2, sheet_row
   on conflict (tab, legacy_key) do update set new_id = excluded.new_id, snapshot_id = excluded.snapshot_id;
 
   insert into migration.row_outcomes
   select p_snapshot, 'STARTUPS', sheet_row,
-         case when sid is null then 'quarantined' else 'loaded' end,
+         case when sid is null then 'quarantined'
+              when sheet_row = min(sheet_row) over (partition by sid) then 'loaded' else 'merged' end,
          case when sid is null then null else 'startup ' || sid end
     from s_in;
   get diagnostics n = row_count;
@@ -176,7 +193,7 @@ begin
   -- ===== 3. Investors and their contacts =====
   create temp table i_in on commit drop as
   select sheet_row, cells,
-         (select id from investors v where lower(btrim(v.name)) = migration.norm(migration.cell(cells, 'investor'))) as iid,
+         migration.investor_id(migration.cell(cells, 'investor')) as iid,
          migration.emails(migration.cell(cells, 'email')) as emails,
          migration.split_list(migration.cell(cells, 'contact_person')) as names,
          migration.emails(migration.cell(cells, 'cc')) as cc
@@ -215,23 +232,29 @@ begin
     from i_in where iid is not null and cardinality(emails) = 0;
 
   insert into migration.id_map
-  select 'INVESTORS', migration.norm(migration.cell(cells, 'investor')), 'investors', iid, p_snapshot
-    from i_in where iid is not null
+  select distinct on (1, 2) 'INVESTORS', migration.norm(migration.cell(cells, 'investor')), 'investors', iid, p_snapshot
+    from i_in where iid is not null order by 1, 2, sheet_row
   on conflict (tab, legacy_key) do update set new_id = excluded.new_id, snapshot_id = excluded.snapshot_id;
 
   insert into migration.row_outcomes
   select p_snapshot, 'INVESTORS', sheet_row,
-         case when iid is null then 'quarantined' else 'loaded' end,
+         case when iid is null then 'quarantined'
+              when sheet_row = min(sheet_row) over (partition by iid) then 'loaded' else 'merged' end,
          case when iid is null then null else 'investor ' || iid end
     from i_in;
-  get diagnostics n = row_count;
-  step := 'investors'; detail := format('%s rows, %s matched, %s contacts in total', n,
+  insert into migration.issues (snapshot_id, tab, sheet_row, severity, rule, detail, value)
+  select p_snapshot, 'INVESTORS', o.sheet_row, 'warning', 'investor_listed_twice',
+         'The same investor name appears on an earlier row; its contacts were added to that investor',
+         migration.cell(r.cells, 'investor')
+    from migration.row_outcomes o join staging.raw_rows r using (snapshot_id, tab, sheet_row)
+   where o.snapshot_id = p_snapshot and o.tab = 'INVESTORS' and o.outcome = 'merged';
+  step := 'investors'; detail := format('%s rows, %s matched, %s contacts in total', (select count(*) from i_in),
     (select count(*) from i_in where iid is not null), (select count(*) from investor_contacts)); return next;
 
   -- ===== 4. Investor theses (INVESTOR_CRITERIA) =====
   create temp table c_in on commit drop as
   select sheet_row, cells,
-         (select id from investors v where lower(btrim(v.name)) = migration.norm(migration.cell(cells, 'investor'))) as iid,
+         migration.investor_id(migration.cell(cells, 'investor')) as iid,
          migration.to_cr(migration.cell(cells, 'cheque_min_cr')) as chq_min,
          migration.to_cr(migration.cell(cells, 'cheque_max_cr')) as chq_max,
          upper(migration.cell(cells, 'confidence')) as conf
@@ -349,7 +372,7 @@ begin
 
   -- investor: by name, else by any of the row's addresses
   update p_in set iid = coalesce(
-    (select id from investors v where lower(btrim(v.name)) = migration.norm(migration.cell(cells, 'investor'))),
+    migration.investor_id(migration.cell(cells, 'investor')),
     (select c.investor_id from investor_contacts c where lower(c.email) = any (p_in.emails) limit 1));
 
   -- shared: Yes/TRUE, or the 'WARM named | …' / 'COLD anonymised | …' variants
@@ -460,8 +483,8 @@ begin
   where d.import_hash is distinct from excluded.import_hash;
 
   insert into migration.id_map
-  select 'PIPELINE', k.code, 'deals', d.id, p_snapshot
-    from p_ok k join deals d on d.deal_code = k.keep_code
+  select distinct on (k.code) 'PIPELINE', k.code, 'deals', d.id, p_snapshot
+    from p_ok k join deals d on d.deal_code = k.keep_code order by k.code, k.sheet_row
   on conflict (tab, legacy_key) do update set new_id = excluded.new_id, snapshot_id = excluded.snapshot_id;
 
   -- Emails that went out: the first share and each follow-up marked done.
