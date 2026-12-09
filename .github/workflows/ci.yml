@@ -68,6 +68,39 @@ jobs:
           path: test-results
           retention-days: 7
 
+  database:
+    name: Database migrations and checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      db:
+        # Keep equal to the FROM tag in deploy/db/postgres.Dockerfile (the server's database).
+        image: supabase/postgres:17.6.1.136
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -h localhost"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    env:
+      DATABASE_URL: postgres://supabase_admin:ci-only-password@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - name: The image tag matches the server's
+        run: grep -q '^FROM supabase/postgres:17.6.1.136' deploy/db/postgres.Dockerfile
+      - name: Apply every migration to an empty database, the way the server does
+        run: |
+          # The database sees itself at its container address; confirm that host up front.
+          MIGRATE_CONFIRM=$(psql "$DATABASE_URL" -XAtc "select inet_server_addr()") db/migrate.sh apply
+      - name: Applying again changes nothing
+        run: db/migrate.sh plan | grep -q 'Would apply 0 file'
+      - name: Add made-up test rows
+        run: psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -f db/tests/ci_seed.sql
+      - name: v1 schema checks
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/v1_schema_checks.sql
+      - name: Shared number checks
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/v1_shared_numbers_checks.sql
+
   backups:
     name: Backup and restore round trip
     runs-on: ubuntu-24.04
