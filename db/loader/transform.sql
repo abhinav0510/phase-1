@@ -72,6 +72,16 @@ create or replace function migration.emails(t text) returns text[]
   select coalesce(array_agg(lower(x) order by o) filter (where x ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'), '{}')
     from unnest(regexp_split_to_array(coalesce(t, ''), '[\s,;]+')) with ordinality u(x, o) $$;
 
+-- Phone numbers: digits only with a leading +; a plain 10-digit number is Indian (+91).
+create or replace function migration.phone(t text) returns text
+  language sql immutable as $$
+  select case
+    when t is null then null
+    when regexp_replace(t, '[^0-9]', '', 'g') ~ '^[6-9]\d{9}$' then '+91' || regexp_replace(t, '[^0-9]', '', 'g')
+    when regexp_replace(t, '[^0-9]', '', 'g') ~ '^91[6-9]\d{9}$' then '+' || regexp_replace(t, '[^0-9]', '', 'g')
+    when length(regexp_replace(t, '[^0-9]', '', 'g')) between 8 and 15 then '+' || regexp_replace(t, '[^0-9]', '', 'g')
+    else btrim(t) end $$;
+
 create or replace function migration.team_id(t text) returns smallint
   language sql stable as $$
   select coalesce(
@@ -89,7 +99,11 @@ create or replace function migration.startup_id(t text) returns bigint
     (select id from public.startups where lower(btrim(name)) = migration.norm(t)),
     (select startup_id from public.startup_aliases where lower(alias) = migration.norm(t)),
     (select min(id) from public.startups where migration.key(name) = migration.key(t)
-      having count(*) = 1)) $$;
+      having count(*) = 1),
+    -- 'MentorCloud (USA)' = 'MentorCloud': a trailing country note in brackets is dropped
+    (select min(id) from public.startups
+      where migration.key(name) = migration.key(regexp_replace(t, '\s*\([^)]*\)\s*$', ''))
+        and t ~ '\)\s*$' having count(*) = 1)) $$;
 
 -- Same for investors (the sheet's investor label, as today's sync stores it in investors.name).
 create or replace function migration.investor_id(t text) returns bigint
@@ -571,11 +585,168 @@ begin
     (select count(*) from p_in where problem is not null), (select count(*) from deal_messages),
     (select count(*) from deal_events)); return next;
 
+  -- ===== 6a. CONFIG settings -> app_config (the sheet is the master for these values) =====
+  create temp table cfg on commit drop as
+  select sheet_row, migration.cell(cells, 'setting') as k, migration.cell(cells, 'value') as v
+    from staging.raw_rows where snapshot_id = p_snapshot and tab = 'CONFIG';
+
+  insert into app_config as a (key, value, description)
+  select key, value, description from (
+    select 'global_pause', to_jsonb((select v from cfg where k = 'GLOBAL_PAUSE') is not null),
+           'Stops every send. Replaces CONFIG!B19 (live from Phase 6)'
+    union all
+    select 'followup_gaps_days',
+           (select to_jsonb(array[f1, f1 + f2, f1 + f2 + f3]) from (select
+              (select v::int from cfg where k = 'FU1_DAYS' and v ~ '^\d+$') f1,
+              (select v::int from cfg where k = 'FU2_DAYS' and v ~ '^\d+$') f2,
+              (select v::int from cfg where k = 'FU3_DAYS' and v ~ '^\d+$') f3) g),
+           'Days after the first email for FU1, FU2, FU3 (sheet: each gap added to the previous send)'
+    union all
+    select 'daily_new_sends_per_mailbox', to_jsonb((select v::int from cfg where k = 'DAILY_NEW_SENDS' and v ~ '^\d+$')),
+           'New deal shares per mailbox per day (sheet DAILY_NEW_SENDS)'
+    union all
+    select 'daily_total_cap_per_mailbox', to_jsonb((select v::int from cfg where k = 'DAILY_TOTAL_CAP' and v ~ '^\d+$')),
+           'New shares + follow-ups per mailbox per day (sheet DAILY_TOTAL_CAP)'
+    union all
+    select 'max_followups', to_jsonb((select v::int from cfg where k = 'MAX_FOLLOWUPS' and v ~ '^\d+$')), 'Follow-ups after the first email'
+    union all
+    select 'investor_lock_days', to_jsonb((select v::int from cfg where k = 'INVESTOR_LOCK_DAYS' and v ~ '^\d+$')),
+           'Days an investor rests after a share (0 = no rest)'
+    union all
+    select 'send_gap_seconds', to_jsonb((select v::int from cfg where k = 'SEND_GAP_SECONDS' and v ~ '^\d+$')), 'Pause between two sends'
+    union all
+    select 'manual_startups', to_jsonb(migration.split_list((select v from cfg where k = 'MANUAL_STARTUPS'))),
+           'Startups handled by hand: engine, senders and agents leave them alone'
+    union all
+    select 'onboarding_daily_caps',
+           (select jsonb_object_agg(case k when 'ONBOARDING_DAILY_CAP' then 'default' else replace(k, 'ONBOARDING_CAP_', '') end, v::int)
+              from cfg where k ~ '^ONBOARDING_(DAILY_CAP|CAP_MB\d+)$' and v ~ '^\d+$'),
+           'Investor-prospect outreach per day: default and per mailbox'
+  ) x(key, value, description)
+  where value is not null and value <> 'null'::jsonb
+  on conflict (key) do update set value = excluded.value, description = excluded.description, updated_at = now()
+  where a.value is distinct from excluded.value;
+
+  update migration.row_outcomes o set outcome = 'loaded', target = 'app_config'
+    from cfg where o.snapshot_id = p_snapshot and o.tab = 'CONFIG' and o.sheet_row = cfg.sheet_row
+     and cfg.k ~ '^(GLOBAL_PAUSE|FU[123]_DAYS|DAILY_NEW_SENDS|DAILY_TOTAL_CAP|MAX_FOLLOWUPS|INVESTOR_LOCK_DAYS|SEND_GAP_SECONDS|MANUAL_STARTUPS|ONBOARDING_(DAILY_CAP|CAP_MB\d+))$';
+  update migration.row_outcomes o set target = 'per-mailbox or display setting, not needed in the database'
+    from cfg where o.snapshot_id = p_snapshot and o.tab = 'CONFIG' and o.sheet_row = cfg.sheet_row and o.outcome = 'excluded';
+  insert into migration.issues (snapshot_id, tab, sheet_row, severity, rule, detail, value)
+  select p_snapshot, 'CONFIG', null, 'warning', 'manual_startup_unknown',
+         'A MANUAL_STARTUPS name matches no startup', x
+    from unnest(migration.split_list((select v from cfg where k = 'MANUAL_STARTUPS'))) x
+   where migration.startup_id(x) is null;
+  step := 'config'; detail := format('%s settings', (select count(*) from migration.row_outcomes
+    where snapshot_id = p_snapshot and tab = 'CONFIG' and target = 'app_config')); return next;
+
+  -- ===== 6b. TEMPLATES -> email_templates =====
+  insert into email_templates as t (key, subject, body_html, notes)
+  select distinct on (migration.cell(cells, 'template_id'))
+         migration.cell(cells, 'template_id'), migration.cell(cells, 'subject'), migration.cell(cells, 'body'),
+         case when migration.yes(migration.cell(cells, 'active')) is false then 'inactive in the sheet' end
+    from staging.raw_rows where snapshot_id = p_snapshot and tab = 'TEMPLATES' and migration.cell(cells, 'template_id') is not null
+   order by migration.cell(cells, 'template_id'), sheet_row
+  on conflict (key) do update set subject = excluded.subject, body_html = excluded.body_html, notes = excluded.notes,
+    version = t.version + 1, updated_at = now()
+  where (t.subject, t.body_html, t.notes) is distinct from (excluded.subject, excluded.body_html, excluded.notes);
+  insert into migration.row_outcomes
+  select p_snapshot, 'TEMPLATES', sheet_row,
+         case when migration.cell(cells, 'template_id') is null then 'quarantined' else 'loaded' end,
+         'template ' || coalesce(migration.cell(cells, 'template_id'), '?')
+    from staging.raw_rows where snapshot_id = p_snapshot and tab = 'TEMPLATES';
+  insert into migration.issues (snapshot_id, tab, sheet_row, severity, rule, detail, value)
+  select p_snapshot, 'TEMPLATES', sheet_row, 'quarantine', 'template_without_id', 'Template row has no template_id', left(migration.cell(cells, 'subject'), 80)
+    from staging.raw_rows where snapshot_id = p_snapshot and tab = 'TEMPLATES' and migration.cell(cells, 'template_id') is null;
+  step := 'templates'; detail := format('%s templates', (select count(*) from email_templates)); return next;
+
+  -- ===== 6c. STARTUP_PROFILE -> fill blanks on startup_match_profile (rows the hourly sync keeps) =====
+  create temp table sp_in on commit drop as
+  select r.sheet_row, r.cells, migration.startup_id(migration.cell(r.cells, 'startup')) as sid,
+         (select m.startup_name from startup_match_profile m
+           where migration.key(m.startup_name) = migration.key(migration.cell(r.cells, 'startup')) limit 1) as mname
+    from staging.raw_rows r where r.snapshot_id = p_snapshot and r.tab = 'STARTUP_PROFILE';
+
+  update startup_match_profile m set
+    revenue_basis     = coalesce(m.revenue_basis, migration.cell(i.cells, 'revenue_basis')),
+    women             = coalesce(m.women, case when migration.cell(i.cells, 'women') is not null then migration.yes(migration.cell(i.cells, 'women')) end),
+    jain_sensitive    = coalesce(m.jain_sensitive, case when migration.cell(i.cells, 'jain_sensitive') is not null then migration.yes(migration.cell(i.cells, 'jain_sensitive')) end),
+    review_flags      = coalesce(m.review_flags, migration.cell(i.cells, 'review_flags')),
+    reviewer_decision = coalesce(m.reviewer_decision, migration.cell(i.cells, 'reviewer_decision')),
+    reviewer_notes    = coalesce(m.reviewer_notes, migration.cell(i.cells, 'reviewer_notes'))
+    from sp_in i where m.startup_name = i.mname
+     and (m.revenue_basis is null or m.women is null or m.jain_sensitive is null or m.review_flags is null
+          or m.reviewer_decision is null or m.reviewer_notes is null);
+
+  insert into migration.row_outcomes
+  select p_snapshot, 'STARTUP_PROFILE', sheet_row,
+         case when mname is null then 'quarantined'
+              when sheet_row = min(sheet_row) over (partition by mname) then 'loaded' else 'merged' end,
+         'profile of ' || coalesce(mname, migration.cell(cells, 'startup'))
+    from sp_in;
+  insert into migration.issues (snapshot_id, tab, sheet_row, severity, rule, detail, value)
+  select p_snapshot, 'STARTUP_PROFILE', sheet_row, 'quarantine', 'profile_not_in_database',
+         'No matching profile row in the database yet (today''s hourly profile sync has not copied it)', migration.cell(cells, 'startup')
+    from sp_in where mname is null;
+  -- Runbook §3.3: when STARTUPS and STARTUP_PROFILE disagree on "active", a person decides.
+  insert into migration.issues (snapshot_id, tab, sheet_row, severity, rule, detail, value)
+  select p_snapshot, 'STARTUP_PROFILE', p.sheet_row, 'warning', 'active_differs_from_startups',
+         'STARTUPS and STARTUP_PROFILE disagree on whether this startup is active; the team decides',
+         migration.cell(p.cells, 'startup') || ': STARTUPS=' || migration.cell(s.cells, 'active') || ', PROFILE=' || migration.cell(p.cells, 'active')
+    from sp_in p join s_in s on s.sid = p.sid
+   where migration.yes(migration.cell(p.cells, 'active')) is distinct from migration.yes(migration.cell(s.cells, 'active'))
+     and migration.cell(p.cells, 'active') is not null and migration.cell(s.cells, 'active') is not null;
+  step := 'startup_profile'; detail := format('%s rows, %s matched', (select count(*) from sp_in),
+    (select count(*) from sp_in where mname is not null)); return next;
+
+  -- ===== 6d. Founders Info -> fill blanks on startup_contacts (rows the hourly contacts sync keeps) =====
+  create temp table f_in on commit drop as
+  select sheet_row, cells, migration.startup_id(migration.cell(cells, 'Startup')) as sid,
+         migration.emails(migration.cell(cells, 'Emails')) as emails
+    from staging.raw_rows where snapshot_id = p_snapshot and tab = 'Founders Info';
+
+  update startup_contacts c set
+    phone       = coalesce(c.phone, migration.phone(migration.cell(f.cells, 'Contact Number'))),
+    poc_phone   = coalesce(c.poc_phone, migration.phone(migration.cell(f.cells, 'POC Contact Number'))),
+    location    = coalesce(c.location, migration.cell(f.cells, 'Location')),
+    call_remark = coalesce(c.call_remark, migration.cell(f.cells, 'CALL REMARK'))
+    from f_in f
+   where c.startup_id = f.sid and lower(c.email) = any (f.emails)
+     and (c.phone is null or c.poc_phone is null or c.location is null or c.call_remark is null);
+
+  -- One primary founder contact per startup: the first address on the startup's first row.
+  update startup_contacts c set is_primary = true
+    from (select distinct on (sid) sid, emails[1] as e from f_in where sid is not null and cardinality(emails) > 0
+          order by sid, sheet_row) f
+   where c.startup_id = f.sid and lower(c.email) = f.e
+     and not exists (select 1 from startup_contacts x where x.startup_id = f.sid and x.is_primary);
+
+  insert into migration.row_outcomes
+  select p_snapshot, 'Founders Info', sheet_row,
+         case when sid is null then 'quarantined'
+              when exists (select 1 from startup_contacts c where c.startup_id = f.sid and lower(c.email) = any (f.emails)) then 'loaded'
+              else 'quarantined' end,
+         'contacts of startup ' || coalesce(sid::text, '?')
+    from f_in f;
+  insert into migration.issues (snapshot_id, tab, sheet_row, severity, rule, detail, value)
+  select p_snapshot, 'Founders Info', sheet_row, 'quarantine',
+         case when sid is null then 'founder_startup_not_found' when cardinality(emails) = 0 then 'founder_no_valid_email'
+              else 'founder_contact_not_in_database' end,
+         case when sid is null then 'Startup name matches no startup or alias'
+              when cardinality(emails) = 0 then 'No readable email address on this founder row'
+              else 'No matching founder contact in the database yet (today''s hourly contacts sync has not copied it)' end,
+         case when sid is null then migration.cell(cells, 'Startup') else migration.cell(cells, 'Startup') end
+    from f_in f
+   where sid is null or not exists (select 1 from startup_contacts c where c.startup_id = f.sid and lower(c.email) = any (f.emails));
+  step := 'founders'; detail := format('%s rows, %s matched to a founder contact', (select count(*) from f_in),
+    (select count(*) from migration.row_outcomes where snapshot_id = p_snapshot and tab = 'Founders Info' and outcome = 'loaded')); return next;
+
   -- ===== 6. Tabs not loaded yet in this version: every row is still accounted for =====
   insert into migration.row_outcomes
   select p_snapshot, tab, sheet_row, 'excluded', 'tab not loaded by this loader version yet'
     from staging.raw_rows
-   where snapshot_id = p_snapshot and tab not in ('CONFIG','STARTUPS','INVESTORS','INVESTOR_CRITERIA','PIPELINE');
+   where snapshot_id = p_snapshot and tab not in ('CONFIG','STARTUPS','INVESTORS','INVESTOR_CRITERIA','PIPELINE',
+                       'TEMPLATES','STARTUP_PROFILE','Founders Info');
 
   -- ===== 7. Checks (runbook Stage 5). One failure marks the run failed. =====
   insert into migration.checks (snapshot_id, name, passed, detail)
