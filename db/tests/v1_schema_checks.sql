@@ -151,7 +151,8 @@ begin
 end $$;
 
 set local role authenticated;
-select set_config('request.jwt.claims', json_build_object('sub', owner_uid, 'role', 'authenticated')::text, true)
+select set_config('request.jwt.claims', json_build_object('sub', owner_uid, 'role', 'authenticated')::text, true),
+       set_config('request.jwt.claim.sub', owner_uid::text, true)  -- older auth.uid() reads only this
   from t_ids \gset
 
 do $$
@@ -215,7 +216,8 @@ end $$;
 
 -- 11. Founders and investors see none of the new tables yet (their access comes in Phase 3).
 set local role authenticated;
-select set_config('request.jwt.claims', json_build_object('sub', founder_uid, 'role', 'authenticated')::text, true)
+select set_config('request.jwt.claims', json_build_object('sub', founder_uid, 'role', 'authenticated')::text, true),
+       set_config('request.jwt.claim.sub', founder_uid::text, true)  -- older auth.uid() reads only this
   from t_ids \gset
 do $$
 declare n int;

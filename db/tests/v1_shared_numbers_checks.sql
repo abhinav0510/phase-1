@@ -203,7 +203,8 @@ end $$;
 
 -- 9–11. Who may call: a founder gets only their own startup and always the founder view.
 set local role authenticated;
-select set_config('request.jwt.claims', json_build_object('sub', founder, 'role', 'authenticated')::text, true)
+select set_config('request.jwt.claims', json_build_object('sub', founder, 'role', 'authenticated')::text, true),
+       set_config('request.jwt.claim.sub', founder::text, true)  -- older auth.uid() reads only this
   from fx_users \gset
 do $$
 declare sid bigint := (select id from fx where k = 'startup'); s jsonb; other_sid bigint;
@@ -236,7 +237,8 @@ end $$;
 
 reset role;
 set local role authenticated;
-select set_config('request.jwt.claims', json_build_object('sub', team, 'role', 'authenticated')::text, true)
+select set_config('request.jwt.claims', json_build_object('sub', team, 'role', 'authenticated')::text, true),
+       set_config('request.jwt.claim.sub', team::text, true)  -- older auth.uid() reads only this
   from fx_users \gset
 do $$
 declare s jsonb;
