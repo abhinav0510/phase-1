@@ -44,10 +44,10 @@ Active (must switch on the day):
 | Outreach C `n3NnZ386C0P9HNxc` | 3 | shares |
 | Outreach D `BAkgem7Zu6uVyoFL` | 3 | shares |
 | AGENT TOOL heartbeat `GFUrk8nPz8mAEom3` | 1 | task_heartbeat |
-| AGENT TOOL work queue `kmrpGbUgsaUI5Bjz` | 6 | read only (its draft differs from live; check "Fetch threads") |
+| AGENT TOOL work queue `kmrpGbUgsaUI5Bjz` | 6 | read only (all 6 URL fields hold the cloud address; its draft differs from live) |
 | DB-READ `zwxXecdM2YFCmbch` | 2 | read only |
 | DAILY-REPORT `gS9DXz4E3gMzcXYP` | 1 | read only |
-| WF1-MATCHING shadow `vn3VUsPZNK9HmCSP` | 1 | read only |
+| WF1-MATCHING `vn3VUsPZNK9HmCSP` | 1 | read only (live from 10 Dec; its 9 Dec version already used the new address) |
 
 Inactive (switch too, so nobody re-enables one pointing at the old project): Outreach E–H
 (`yLfnVZLt5aAnt8Va`, `yJifAQrPBKFZySkM`, `sLJSEji6ZYEMS8WK`, `ei7SzU72v9yMeXS9`),
@@ -70,7 +70,7 @@ to the anon key; it uses the service key, so it still works.
 
 | What | Where | On the day |
 |---|---|---|
-| Weekly app backup (Sat 20:30 UTC) | `/srv/sidana/backup.env`: `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Point at the self-hosted database and gateway, or retire it: pgBackRest already backs up every change. Decide before the day. |
+| Weekly app backup (Sat 20:30 UTC) | `/srv/sidana/backup.env`: `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | **Point it at the self-hosted database and gateway; don't retire it.** Besides the database it copies every Storage file and all n8n workflows, and pgBackRest copies only the database. Still pointing at the cloud on 10 Dec. |
 | Cloud copy source | `~/sidana-db/cloud-source.env` | Delete after cut-over. |
 
 ## 4. Sign-in and email (self-hosted auth)
@@ -96,8 +96,9 @@ send the live workflow to the new address early (it would fail there, since the 
 holds the cloud key). If someone edits one of them in the meantime, check its draft still has
 the new address before publishing.
 
-On the day: update the "Supabase service" credential to the self-hosted service key, then
-publish each draft below (draft version id given so the right one is published).
+On the day: update the "Supabase service" credential to the self-hosted service key **and set its
+Allowed Domains to `db.svdealflow.io`** (it was limited to the cloud host, so every call is refused
+until this changes), then publish each draft below (draft version id given so the right one is published).
 
 | Workflow id | Active | Draft version to publish |
 |---|---|---|
@@ -138,8 +139,12 @@ Inactive ones need no publish; their saved definition already has the new addres
 
 **Not drafted: AGENT TOOL work queue `kmrpGbUgsaUI5Bjz`.** Its unpublished draft already had
 unrelated broken changes (a typo in the "Fetch threads" URL, a lost trigger input setting,
-missing code-node modes). On the day, restore its live version as the draft, change the one URL
-("Fetch threads"), then publish.
+missing code-node modes). On the day, restore its live version as the draft, change **all six** URL
+fields (not only "Fetch threads": every HTTP node in it names the cloud), then publish.
+
+**WF1-MATCHING `vn3VUsPZNK9HmCSP`** was edited and published on 9 Dec (live from 10 Dec 07:00), so
+the draft above is out of date. Its only database read ("R Replies today (Gmail)") already used the
+new address; nothing was published for it at cut-over.
 
 ## 8. Switch-over steps
 
@@ -147,7 +152,7 @@ Rehearsed 9 Dec 2026 on the practice copy: the copy took 26 s (79 tables, 110,14
 count matching), and a production build of the app pointed at `db.svdealflow.io` loaded the team,
 founder and investor pages with real data and no errors. App releases take 3–4 minutes.
 
-**When:** moved by the client to **Wednesday 9 Dec 2026, after office hours, starting 23:00 IST**. Originally planned for a Saturday 07:00 IST. Expected length: under 1 hour.
+**When:** moved by the client to **Wednesday 9 Dec 2026, after office hours**. Originally planned for a Saturday 07:00 IST. **Done 9 Dec 2026, 21:02–22:10 IST** (see the log).
 
 **Who:** the developer runs every step; the person holding the n8n login does step 6a.
 
@@ -157,10 +162,10 @@ founder and investor pages with real data and no errors. App releases take 3–4
 |---|---|---|
 | P1 | Google sign-in redirect added in Google Cloud | **Done 9 Dec:** `https://db.svdealflow.io/auth/v1/callback` added to the client (the cloud URI is kept until after the switch); the authorize link now opens Google's sign-in page instead of `redirect_uri_mismatch`. Remove the cloud URI and rotate the secret after the switch. |
 | P2 | SMTP set on the new auth (`SMTP_*` in `~/sidana-db/.env`) | **Done 9 Dec:** Gmail SMTP (smtp.gmail.com:587) with a Google app password for the team mailbox, sender name "Sidana Ventures"; old settings in `.env.bak-smtp-2026-12-09`. A test reset was accepted (HTTP 200, no auth errors); arrival confirmed by the user 9 Dec. |
-| P3 | One n8n workflow tested against the new server with a test credential | **Done 9 Dec:** a throwaway workflow read 3 `startups` rows from `db.svdealflow.io` (HTTP 200) with the Custom Auth credential "Custom Auth account" (description "Supabase self hosted testing"), then was archived. Delete that credential after the switch. |
+| P3 | One n8n workflow tested against the new server with a test credential | **Done 9 Dec:** a throwaway workflow read 3 `startups` rows from `db.svdealflow.io` (HTTP 200) with the Custom Auth credential "Custom Auth account" (description "Supabase self hosted testing"), then was archived. Delete that credential after the switch (n8n's API offers no delete: in the n8n app, Credentials). |
 | P4 | n8n drafts still intact | Each workflow's draft version id still matches §7 (nobody edited it) |
 | P5 | Users told: a banner announcement for Saturday 07:00–08:30 IST, and that everyone signs in again once | Banner visible on the portal |
-| P6 | Weekly app backup: point at the new database or retire it | `/srv/sidana/backup.env` updated, or its cron line removed |
+| P6 | Weekly app backup: point at the new database (don't retire it: it also copies Storage files and n8n workflows) | `/srv/sidana/backup.env` updated |
 | P7 | No pull request merged into `main` on the day (every merge releases the app) | — |
 
 ### On the day
@@ -172,22 +177,27 @@ Write down the time of each step in the log at the end of this file.
 2. **Record the way back.** Note the app's current release: `grep APP_TAG /srv/sidana/release.env`.
    Copy `/srv/sidana/app.env` to `app.env.bak-cutover`. Note the live version id of each of the 33
    workflows in §7.
-3. **Point the app's settings at the new server** (nothing changes for users until step 5):
+3. **Copy (about 30 s).** `cd ~/sidana-db && ./cloud-copy.sh copy`. It must end with "every count matches"
+   and "files match". If not: stop, un-pause, investigate (nothing has switched yet).
+   The copy must run **before** step 4: it reads the cloud's address and key from `/srv/sidana/app.env`.
+   If that file was already switched, run it as `APP_ENV=/srv/sidana/app.env.bak-cutover ./cloud-copy.sh copy`
+   (the script now stops with that hint instead of fetching 0 files).
+4. **Point the app's settings at the new server** (nothing changes for users until step 5):
    - GitHub, environment `production`: `NEXT_PUBLIC_SUPABASE_URL=https://db.svdealflow.io` and
      `NEXT_PUBLIC_SUPABASE_ANON_KEY` = the new anon key, piped from the server, never typed:
      `ssh deploy@svdealflow.io "grep ^ANON_KEY= ~/sidana-db/.env | cut -d= -f2-" | gh variable set NEXT_PUBLIC_SUPABASE_ANON_KEY --env production`
    - `/srv/sidana/app.env`: the same two values and `SUPABASE_SERVICE_ROLE_KEY` = the new service key.
-4. **Copy (about 30 s).** `cd ~/sidana-db && ./cloud-copy.sh copy`. It must end with "every count matches"
-   and "files match". If not: stop, un-pause, investigate (nothing has switched yet).
 5. **Release the app (3–4 min), straight after the copy.** `gh workflow run Deploy` (no tag = build `main`
-   with the new settings). Wait for it to finish; its smoke test must pass.
+   with the new settings). Wait for it to finish; its smoke test must pass. The release waits for a
+   required reviewer in GitHub (environment `production`): the owner approves it there.
 6. **Switch n8n (about 10 min).**
    1. In n8n, edit the credential "Supabase service": replace the cloud service key with the new one
       everywhere it appears (copy it with
-      `ssh deploy@svdealflow.io "grep ^SERVICE_ROLE_KEY= ~/sidana-db/.env | cut -d= -f2-" | pbcopy`).
+      `ssh deploy@svdealflow.io "grep ^SERVICE_ROLE_KEY= ~/sidana-db/.env | cut -d= -f2-" | pbcopy`,
+      and clear the clipboard afterwards), and change **Allowed Domains** to `db.svdealflow.io`.
    2. Publish the 17 active drafts in §7. The 15 inactive ones need nothing.
-   3. AGENT TOOL work queue `kmrpGbUgsaUI5Bjz`: restore its live version as the draft, change the
-      "Fetch threads" URL, publish.
+   3. AGENT TOOL work queue `kmrpGbUgsaUI5Bjz`: restore its live version as the draft, change all six
+      URL fields, publish.
 7. **Mark the new database as live.** `create table ops.cutover (at timestamptz default now());` From now
    on `cloud-copy.sh copy` refuses to run, so the live data can never be overwritten by a copy.
 8. **Catch late writes.** `./cloud-copy.sh late` lists what the cloud changed after the copy started.
@@ -222,12 +232,25 @@ Write down the time of each step in the log at the end of this file.
 
 | When | What |
 |---|---|
-| Monday | Watch the first sending day: senders, replies, matching and the portal numbers |
-| +1 week | Delete `~/sidana-db/cloud-source.env`; replace the Google client secret; pause the cloud project (keep it, don't delete) |
+| Next day | Watch the first sending day: senders, replies, matching and the portal numbers. **Done 10 Dec:** senders A–D, every sync and the agents ran against the new server; 147 shares recorded |
+| Next day | Test a password reset. **Done 10 Dec:** the email arrived; its link goes through `db.svdealflow.io` back to `svdealflow.io/reset-password` |
+| Next day | Point the weekly app backup at the new server (P6); delete the n8n test credential (P3) |
+| +1 week | Delete `~/sidana-db/cloud-source.env`; replace the Google client secret and remove the cloud redirect URI; pause the cloud project (keep it, don't delete) |
 | +1 month | Delete the cloud project once nobody has needed it |
 
 ### Log
 
-| Step | Planned | Actual | Notes |
-|---|---|---|---|
-| | | | |
+9 Dec 2026, times IST.
+
+| Step | Actual | Notes |
+|---|---|---|
+| 1 Pause | 21:02 | CONFIG!B19 set and read back; no sender running |
+| 2 Way back | ~21:05 | APP_TAG `b1fae572da6aa6fd26806db8c6e0314ff6be8410`; `app.env.bak-cutover` made; live versions noted |
+| 3–4 Copy, settings | ~21:15 | Settings were changed first, so the first copy fetched 0 files (HTTP 400); re-run with `APP_ENV=/srv/sidana/app.env.bak-cutover`: 79 tables, 110,974 rows, 11 files, all matching. Order fixed above |
+| 5 Release | ~21:35 | Deploy run 48337745746; waited for the owner's approval in GitHub; smoke test passed |
+| 6 n8n | ~21:55 | Credential key changed; Allowed Domains had to be changed too. 16 drafts published (WF1 needed none); work queue: 6 URLs changed, new live version `e3e7019a` |
+| 7 Mark live | 22:02 | `ops.cutover` created |
+| 8 Late writes | ~22:03 | Only sync tables and one session refresh: nothing to copy |
+| 9 Check | ~22:05 | Owner, investor and test founder pages load (founder sent to the reset screen, as intended); a Storage file loads; Google sign-in opens Google; SYNC-PIPELINE and SYNC-BOOK wrote to the new server. Reset email tested next morning |
+| 10 Backup | 22:04 | Full backup `20261209-163438F` (244.7 MB) |
+| 11 Finish | 22:10 | CONFIG!B19 cleared and read back |
