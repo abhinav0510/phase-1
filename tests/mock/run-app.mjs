@@ -28,6 +28,12 @@ const env = {
   N8N_MEET_CREATE_WEBHOOK_URL: `${MOCK}/webhook/portal-meet-create`,
   N8N_THESIS_WRITEBACK_WEBHOOK_URL: `${MOCK}/webhook/thesis-writeback`,
   N8N_FOUNDER_WRITEBACK_WEBHOOK_URL: `${MOCK}/webhook/founder-writeback`,
+  // Founder password-reset emails go to the mock server's SMTP sink.
+  SMTP_HOST: "localhost",
+  SMTP_PORT: process.env.MOCK_SMTP_PORT ?? "4330",
+  SMTP_USER: "investors@sidanaventures.com",
+  SMTP_PASS: "test-smtp-password",
+  MAIL_FROM: "Sidana Ventures <investors@sidanaventures.com>",
 };
 
 // A stale data cache would hide changes between runs.

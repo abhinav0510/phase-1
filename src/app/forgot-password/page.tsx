@@ -14,9 +14,8 @@ import {
   AuthSubmit,
 } from "@/client/components/site/auth-shell";
 
-// Email-based recovery — for Sidana team accounts (real inboxes).
-// Founders sign in with a Login ID mapped to a synthetic email, so they
-// recover via the Sidana team instead (noted below).
+// Email-based recovery for Sidana team accounts (real inboxes). Founders have
+// their own page, /forgot-password/founder, which emails their registered address.
 export default function ForgotPassword() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +80,12 @@ export default function ForgotPassword() {
                 Back to team sign in
               </Link>
             </p>
-            <p>Founder? Your Login ID password is reset by the Sidana team. Please contact them.</p>
+            <p>
+              Founder?{" "}
+              <Link href="/forgot-password/founder" className="auth-link">
+                Reset your founder password here
+              </Link>
+            </p>
           </AuthItem>
         </form>
       )}
