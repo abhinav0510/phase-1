@@ -130,11 +130,15 @@ own service key from `/srv/sidana/app.env`.
 ./cloud-copy.sh copy       # wipe the copy here and copy everything again (a few minutes)
 ./cloud-copy.sh compare    # row counts and files, cloud vs here
 ./cloud-copy.sh schema     # the cloud's public schema, to check or refresh 0001
+./cloud-copy.sh late       # cut-over: rows the cloud changed after the last copy started
 ```
 
 The copy stops before changing anything if the cloud's schema no longer matches `0001`
 (someone ran a migration there). Its log is `backups/cloud-copy/copy.log`. The data dump is
 deleted when the copy finishes.
+
+Everything that must be switched on the day (app, n8n, server, sign-in) is listed in
+[CUTOVER.md](CUTOVER.md).
 
 **Cut-over day:** pause n8n (CONFIG!B19) and put the portal in maintenance first, so nothing
 writes to the cloud during the copy. Run `copy`, check `compare` shows no differences, point the

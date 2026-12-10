@@ -88,6 +88,11 @@ compare() {
 # Runs the file copier with both service keys in a temporary env file, never on a command line.
 files_tool() {
   local envf="$W/files.env"
+  # The cloud's address comes from the app's env file. Once the app points at the new server, that
+  # file no longer names the cloud and every download fails (HTTP 400): use the copy made before
+  # the switch instead, APP_ENV=/srv/sidana/app.env.bak-cutover.
+  grep -q '^NEXT_PUBLIC_SUPABASE_URL=.*\.supabase\.co' "$APP_ENV" 2>/dev/null ||
+    die "$APP_ENV doesn't hold the cloud's address. Run with APP_ENV=/srv/sidana/app.env.bak-cutover"
   trap 'rm -f "$W/files.env"' RETURN
   {
     sed -n 's/^NEXT_PUBLIC_SUPABASE_URL=/CLOUD_URL=/p; s/^SUPABASE_SERVICE_ROLE_KEY=/CLOUD_KEY=/p' "$APP_ENV"
@@ -114,6 +119,9 @@ copy)
   [[ "$(here_sql -c "select to_regclass('ops.cutover') is not null")" == f ]] \
     || die "this database is live (ops.cutover exists). Copying would erase it."
   [[ -r "$BASE" ]] || die "$BASE is missing. Run deploy/db/sync.sh."
+
+  # The cloud's own clock just before the dump: `late` lists what changed there after it.
+  cloud_sql -c "select now()" > "$W/copy-started-at"
 
   say "1/6 Checking the cloud schema against $BASE"
   dump_schema > "$W/schema.sql"
@@ -220,6 +228,30 @@ SQL
   exit $ok
   ;;
 
+late)
+  # Cut-over check: rows the cloud wrote after the last copy started (portal users, n8n), which the
+  # copy here doesn't have. Inserts and updates only: a delete leaves no timestamp.
+  [[ -s "$W/copy-started-at" ]] || die "no copy has run yet"
+  since=$(cat "$W/copy-started-at")
+  say "Rows changed in the cloud since the copy started ($since):"
+  cloud_sql -v since="$since" <<'SQL'
+create temp table late (tab text, n bigint);
+select format('insert into late select %L, count(*) from %I.%I where %s;',
+              table_schema || '.' || table_name, table_schema, table_name,
+              string_agg(format('%I > %L::timestamptz', column_name, :'since'), ' or '))
+  from information_schema.columns
+ where table_schema in ('public','auth','storage')
+   and column_name in ('created_at','updated_at','inserted_at','last_sign_in_at','synced_at','sent_at')
+   and data_type like 'timestamp%'
+   and table_name in (select table_name from information_schema.tables t
+                       where t.table_schema = columns.table_schema and t.table_type = 'BASE TABLE')
+ group by table_schema, table_name
+\gexec
+select format('  %-40s %s', tab, n) from late where n > 0 order by n desc;
+select case when count(*) = 0 then '  none' else format('  %s tables changed', count(*)) end from late where n > 0;
+SQL
+  ;;
+
 *)
-  echo "Usage: cloud-copy.sh schema|copy|compare" >&2; exit 2 ;;
+  echo "Usage: cloud-copy.sh schema|copy|compare|late" >&2; exit 2 ;;
 esac
