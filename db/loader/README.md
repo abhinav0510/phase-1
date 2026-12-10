@@ -41,4 +41,8 @@ founders, queues and logs come next.
   (kept in the database, so no names live in this public repo).
 - **Every row is accounted for.** The run fails its checks unless loaded + merged + review + excluded
   equals the sheet's row count for every tab, and the shared pairs and replies equal the sheet's.
+- **Reloads catch up, never rewrite history.** A newer snapshot updates each deal in place. A reply
+  the sheet has changed since the last load (say out-of-office, then a real answer) is added to the
+  timeline as a new event (`code:reply:2`, `:3`, …); the earlier one stays. Checked by
+  `tests/reply_rerun_check.sql`, which CI runs.
 - **Snapshots stay on the server** (`snapshots/`, owner-only). They hold contact details.

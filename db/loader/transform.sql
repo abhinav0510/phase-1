@@ -543,9 +543,23 @@ begin
              jsonb_build_object('step', m.step) as payload, m.code || ':' || m.step as lkey
         from p_msg m join p_ok k on k.code = m.code
       union all
+      -- A reply the sheet changed since the last run (e.g. out-of-office, then a real answer) is
+      -- added as a new event; the earlier one stays on the timeline as history. The first reply
+      -- keeps the key 'code:reply'; later ones are numbered 'code:reply:2', 'code:reply:3', ...
       select d.id, migration.ist(coalesce(k.d_last, k.d_shared)), 'reply',
-             jsonb_build_object('reply_kind', k.reply_kind, 'text', k.resp), k.code || ':reply'
-        from p_ok k join deals d on d.deal_code = k.keep_code where k.resp is not null
+             jsonb_build_object('reply_kind', k.reply_kind, 'text', k.resp),
+             case when prev.lkey is null then k.code || ':reply'
+                  else k.code || ':reply:' || (prev.n + 1) end
+        from p_ok k join deals d on d.deal_code = k.keep_code
+        left join lateral (
+          select x.payload ->> 'legacy_key' as lkey, x.payload ->> 'reply_kind' as kind, x.payload ->> 'text' as txt,
+                 count(*) over () as n
+            from deal_events x
+           where x.deal_id = d.id and x.kind = 'reply'
+             and (x.payload ->> 'legacy_key' = k.code || ':reply' or x.payload ->> 'legacy_key' like k.code || ':reply:%')
+           order by x.id desc limit 1) prev on true
+       where k.resp is not null
+         and (prev.lkey is null or prev.txt is distinct from k.resp or prev.kind is distinct from k.reply_kind)
       union all
       select d.id, migration.ist(coalesce(k.d_last, k.d_shared)), k.status,
              jsonb_strip_nulls(jsonb_build_object('pass_reason', migration.cell(k.cells, 'pass_reason'))), k.code || ':' || k.status
