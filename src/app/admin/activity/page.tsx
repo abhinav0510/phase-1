@@ -98,6 +98,17 @@ export default async function AdminActivity({ searchParams }: { searchParams: Pr
   );
 }
 
+const RESET_OUTCOME_LABEL: Record<string, string> = {
+  sent: "link emailed",
+  not_registered: "email not registered, nothing sent",
+  ambiguous: "email on more than one startup, nothing sent",
+  no_active_login: "no active founder login, nothing sent",
+  rate_limited: "too many requests, nothing sent",
+  invalid_email: "not a valid email, nothing sent",
+  mail_not_configured: "NOT sent: email sending isn't set up on the server",
+  failed: "NOT sent: sending failed",
+};
+
 /** A short detail from the action's meta, e.g. which sectors were added. Never chat text. */
 function describe(action: string, meta: Record<string, unknown>): string {
   const list = (v: unknown) => (Array.isArray(v) && v.length ? v.join(", ") : null);
@@ -106,6 +117,9 @@ function describe(action: string, meta: Record<string, unknown>): string {
     return parts.length ? `: ${parts.join("; ")}` : "";
   }
   if (action === "access_granted" && typeof meta.via === "string") return ` (${meta.via})`;
+  if (action === "password_reset_requested" && typeof meta.outcome === "string") {
+    return ` (${RESET_OUTCOME_LABEL[meta.outcome] ?? meta.outcome})`;
+  }
   if (action === "deal_passed" && typeof meta.reason === "string") {
     const changed = meta.thesis_changes && Object.keys(meta.thesis_changes as object).length ? "; thesis updated" : "";
     return `: ${PASS_REASON_LABEL[meta.reason as keyof typeof PASS_REASON_LABEL] ?? meta.reason}${changed}`;

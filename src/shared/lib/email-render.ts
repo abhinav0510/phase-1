@@ -22,7 +22,7 @@ export interface RenderedEmail {
   text: string;
 }
 
-const SIGNOFF_TEXT = [
+export const SIGNOFF_TEXT = [
   "Warm regards,",
   "Team Sidana Ventures",
   "",
@@ -86,7 +86,7 @@ function bodyToHtml(text: string): string {
     .join("");
 }
 
-const SIGNATURE_HTML =
+export const SIGNATURE_HTML =
   "<p style='margin:22px 0 4px 0;'>Warm regards,<br><b>Team Sidana Ventures</b></p>" +
   "<br>--<br><img src='https://drive.google.com/uc?export=view&id=1iLMGooCx6B8bmYJxlYMdNg0YhdSoFAFi' alt='Sidana Ventures' width='120' style='display:block;margin-bottom:8px;border:0;'>" +
   "<div style='font-family:Arial,sans-serif;font-size:13px;color:#333333;line-height:1.4;'>" +

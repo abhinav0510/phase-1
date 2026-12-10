@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
 import { createClient } from "@/client/lib/supabase";
+import { completeForcedReset } from "@/app/force-reset/actions";
 import {
   AuthError,
   AuthField,
@@ -15,11 +16,16 @@ import {
   AuthSubmit,
 } from "@/client/components/site/auth-shell";
 
-// Landing page for the password-reset email link. Supabase sets a short-lived
-// recovery session from the link; we then let the user choose a new password.
+// Landing page for the password-reset email link.
+//  - Team links (sent by Supabase) carry the recovery token in the URL and are
+//    exchanged for a session automatically.
+//  - Founder links (sent by the portal, see /forgot-password/founder) carry
+//    ?token_hash=…&type=recovery, verified here. The token is only used when the
+//    page runs in a browser, so a mail scanner opening the link can't use it up.
 export default function ResetPassword() {
   const router = useRouter();
   const [status, setStatus] = useState<"checking" | "ready" | "invalid" | "done">("checking");
+  const [founderLink, setFounderLink] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +34,21 @@ export default function ResetPassword() {
   useEffect(() => {
     const supabase = createClient();
     let settled = false;
+
+    const params = new URLSearchParams(window.location.search);
+    const tokenHash = params.get("token_hash");
+    if (tokenHash) {
+      setFounderLink(true);
+      // Keep the token out of the address bar and browser history.
+      window.history.replaceState(null, "", window.location.pathname);
+      (async () => {
+        // Start clean: a link must never end up changing some other signed-in account.
+        await supabase.auth.signOut({ scope: "local" });
+        const { error: err } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
+        setStatus(err ? "invalid" : "ready");
+      })();
+      return;
+    }
 
     // The recovery token in the URL is exchanged for a session automatically.
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
@@ -64,13 +85,17 @@ export default function ResetPassword() {
       return;
     }
     setBusy(true);
-    const supabase = createClient();
-    const { error: err } = await supabase.auth.updateUser({ password });
-    setBusy(false);
-    if (err) {
-      setError(err.message);
+    // Sets the password for the signed-in (recovery) session only, and lifts any
+    // "must change password" flag, server-side.
+    const res = await completeForcedReset(password);
+    if (!res.ok) {
+      setBusy(false);
+      setError(res.error);
       return;
     }
+    // Sign out the account's other devices; this one stays signed in.
+    await createClient().auth.signOut({ scope: "others" });
+    setBusy(false);
     setStatus("done");
     setTimeout(() => {
       router.replace("/dashboard"); // role-aware routing happens downstream
@@ -91,7 +116,7 @@ export default function ResetPassword() {
           <AuthNotice tone="err">This reset link is invalid or has expired. Request a new one.</AuthNotice>
           <AuthItem className="auth-foot">
             <p style={{ marginTop: "1.25rem" }}>
-              <Link href="/forgot-password" className="auth-link">
+              <Link href={founderLink ? "/forgot-password/founder" : "/forgot-password"} className="auth-link">
                 Request a new link
               </Link>
             </p>

@@ -5,7 +5,10 @@
 // memory, is rebuilt from seed.mjs on every start, and vanishes when it stops.
 //
 // Test-only helpers:  GET /__state?table=x   POST /__reset   GET /__webhooks
+// Also a tiny SMTP sink on MOCK_SMTP_PORT: every email the app sends shows up in
+// /__webhooks as { kind: "mail", from, to, data }.
 import { createServer } from "node:http";
+import { createServer as createTcpServer } from "node:net";
 import { randomUUID } from "node:crypto";
 import { buildSeed, GOOGLE } from "./seed.mjs";
 
@@ -30,6 +33,7 @@ reset();
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const sessions = new Map(); // refresh token -> user id
 const oauthCodes = new Map(); // mock Google code -> email
+const recoveryTokens = new Map(); // hashed recovery token -> user id (one use each)
 
 function sessionFor(user) {
   const exp = Math.floor(Date.now() / 1000) + 3600;
@@ -94,7 +98,8 @@ function test(row, col, expr) {
   const i = e.indexOf(".");
   const op = e.slice(0, i);
   const raw = e.slice(i + 1);
-  const v = row[col];
+  // PostgREST JSON paths like meta->>email_hash.
+  const v = col.includes("->>") ? row[col.split("->>")[0]]?.[col.split("->>")[1]] : row[col];
   let ok;
   switch (op) {
     case "eq": ok = v !== null && v !== undefined && String(v) === String(parseValue(raw)); break;
@@ -258,7 +263,7 @@ function rest(req, url, body, res) {
         const hit = db[table].find((r) => conflict.every((c) => String(r[c]) === String(raw[c])));
         if (hit) return ignore ? hit : Object.assign(hit, raw);
       }
-      const row = { id: raw.id ?? nextId++, created_at: new Date().toISOString(), ...raw };
+      const row = { id: raw.id ?? nextId++, created_at: new Date().toISOString(), ...(table === "portal_activity" ? { at: new Date().toISOString() } : {}), ...raw };
       db[table].push(row);
       return row;
     });
@@ -360,6 +365,32 @@ function auth(req, url, body, res) {
   }
 
   if (path === "/logout") return send(res, 204, null);
+
+  // admin.generateLink: a one-time recovery token; nothing is emailed.
+  if (path === "/admin/generate_link" && req.method === "POST") {
+    const user = users.find((u) => u.email === String(body.email).toLowerCase());
+    if (!user) return send(res, 404, { code: 404, error_code: "user_not_found", msg: "User not found" });
+    const hashed = randomUUID().replace(/-/g, "");
+    recoveryTokens.set(hashed, user.id);
+    return send(res, 200, {
+      ...publicUser(user),
+      action_link: `http://localhost:${PORT}/auth/v1/verify?token=${hashed}&type=recovery`,
+      email_otp: "000000",
+      hashed_token: hashed,
+      redirect_to: "",
+      verification_type: "recovery",
+    });
+  }
+  // verifyOtp({ token_hash, type: "recovery" }) -> a session; each token works once.
+  if (path === "/verify" && req.method === "POST") {
+    const userId = recoveryTokens.get(body.token_hash);
+    const user = users.find((u) => u.id === userId);
+    if (!user || body.type !== "recovery") {
+      return send(res, 403, { code: 403, error_code: "otp_expired", msg: "Email link is invalid or has expired" });
+    }
+    recoveryTokens.delete(body.token_hash);
+    return send(res, 200, sessionFor(user));
+  }
   if (path === "/recover") {
     webhooks.push({ kind: "password-recovery", email: body.email });
     return send(res, 200, {});
@@ -546,3 +577,46 @@ createServer((req, res) => {
     }
   });
 }).listen(PORT, () => console.log(`mock supabase + n8n on :${PORT}`));
+
+// ---------------------------------------------------------------- SMTP sink
+// Just enough SMTP for nodemailer: EHLO, AUTH, MAIL, RCPT, DATA, QUIT.
+const SMTP_PORT = Number(process.env.MOCK_SMTP_PORT ?? 4330);
+createTcpServer((sock) => {
+  let buf = "";
+  let inData = false;
+  let authStep = 0;
+  let mail = { from: "", to: [], data: "" };
+  const say = (line) => sock.write(`${line}\r\n`);
+  say("220 mock-smtp ready");
+  sock.on("data", (chunk) => {
+    buf += chunk.toString("utf8");
+    let i;
+    while ((i = buf.indexOf("\r\n")) >= 0) {
+      const line = buf.slice(0, i);
+      buf = buf.slice(i + 2);
+      if (inData) {
+        if (line === ".") {
+          inData = false;
+          webhooks.push({ kind: "mail", from: mail.from, to: mail.to, data: mail.data });
+          mail = { from: "", to: [], data: "" };
+          say("250 queued");
+        } else {
+          mail.data += `${line.startsWith("..") ? line.slice(1) : line}\n`;
+        }
+        continue;
+      }
+      if (authStep === 1) { authStep = 2; say("334 UGFzc3dvcmQ6"); continue; }
+      if (authStep === 2) { authStep = 0; say("235 ok"); continue; }
+      const cmd = line.slice(0, 4).toUpperCase();
+      if (cmd === "EHLO" || cmd === "HELO") { say("250-mock-smtp"); say("250-AUTH PLAIN LOGIN"); say("250 8BITMIME"); }
+      else if (/^AUTH PLAIN/i.test(line)) say("235 ok");
+      else if (/^AUTH LOGIN/i.test(line)) { authStep = 1; say("334 VXNlcm5hbWU6"); }
+      else if (cmd === "MAIL") { mail.from = line.replace(/^MAIL FROM:\s*/i, "").replace(/[<>]/g, "").split(" ")[0]; say("250 ok"); }
+      else if (cmd === "RCPT") { mail.to.push(line.replace(/^RCPT TO:\s*/i, "").replace(/[<>]/g, "").split(" ")[0]); say("250 ok"); }
+      else if (cmd === "DATA") { inData = true; say("354 end with ."); }
+      else if (cmd === "QUIT") { say("221 bye"); sock.end(); }
+      else say("250 ok");
+    }
+  });
+  sock.on("error", () => {});
+}).listen(SMTP_PORT, () => console.log(`mock smtp on :${SMTP_PORT}`));

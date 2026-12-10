@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Lock, User } from "lucide-react";
@@ -59,6 +60,12 @@ function LoginForm() {
           placeholder="Enter your password"
           autoComplete="current-password"
         />
+
+        <AuthItem className="auth-row-end">
+          <Link href="/forgot-password/founder" className="auth-link">
+            Forgot password?
+          </Link>
+        </AuthItem>
 
         {error ? <AuthError text={error} /> : null}
 

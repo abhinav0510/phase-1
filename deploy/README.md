@@ -55,7 +55,7 @@ In `/srv/sidana`, create these from the `.example` files in this folder, then ru
 | File | Holds |
 |---|---|
 | `.env` | Domain, email for certificate notices, image name |
-| `app.env` | Supabase keys and n8n settings. **Secret.** |
+| `app.env` | Supabase keys, n8n settings and the SMTP mailbox for founder password-reset emails. **Secret.** |
 | `backup.env` | Settings for the nightly backup, see [`docs/BACKUPS.md`](../docs/BACKUPS.md). **Secret.** |
 
 ### 5. Add the settings on GitHub
