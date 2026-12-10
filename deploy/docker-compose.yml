@@ -94,12 +94,20 @@ services:
       - /var/run/postgresql:size=1m
     security_opt:
       - no-new-privileges:true
+    # "db" reaches the self-hosted Postgres (supabase-db) for pg_dump; see backup.env.
+    networks:
+      - default
+      - db
     logging: *logging
 
 networks:
   # Created once on the server: docker network create sidana-edge (deploy/db/README.md).
   edge:
     name: sidana-edge
+    external: true
+  # The self-hosted database stack's own network (deploy/db, Compose project "sidana-db").
+  db:
+    name: sidana-db_default
     external: true
 
 volumes:
