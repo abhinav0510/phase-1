@@ -70,7 +70,7 @@ to the anon key; it uses the service key, so it still works.
 
 | What | Where | On the day |
 |---|---|---|
-| Weekly app backup (Sat 20:30 UTC) | `/srv/sidana/backup.env`: `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | **Point it at the self-hosted database and gateway; don't retire it.** Besides the database it copies every Storage file and all n8n workflows, and pgBackRest copies only the database. Still pointing at the cloud on 10 Dec. |
+| Weekly app backup (Sat 20:30 UTC) | `/srv/sidana/backup.env`: `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | **Point it at the self-hosted database and gateway; don't retire it.** Besides the database it copies every Storage file and all n8n workflows, and pgBackRest copies only the database. **Done 10 Dec:** `backup.env` points at `supabase-db` and `db.svdealflow.io` (old copy `backup.env.bak-2026-12-10`); a manual run backed up 46 tables, 11 files and 482 workflows. The container joins the database network via PR #49. |
 | Cloud copy source | `~/sidana-db/cloud-source.env` | Delete after cut-over. |
 
 ## 4. Sign-in and email (self-hosted auth)
@@ -165,7 +165,7 @@ founder and investor pages with real data and no errors. App releases take 3–4
 | P3 | One n8n workflow tested against the new server with a test credential | **Done 9 Dec:** a throwaway workflow read 3 `startups` rows from `db.svdealflow.io` (HTTP 200) with the Custom Auth credential "Custom Auth account" (description "Supabase self hosted testing"), then was archived. Delete that credential after the switch (n8n's API offers no delete: in the n8n app, Credentials). |
 | P4 | n8n drafts still intact | Each workflow's draft version id still matches §7 (nobody edited it) |
 | P5 | Users told: a banner announcement for Saturday 07:00–08:30 IST, and that everyone signs in again once | Banner visible on the portal |
-| P6 | Weekly app backup: point at the new database (don't retire it: it also copies Storage files and n8n workflows) | `/srv/sidana/backup.env` updated |
+| P6 | Weekly app backup: point at the new database (don't retire it: it also copies Storage files and n8n workflows) | `/srv/sidana/backup.env` updated. **Done 10 Dec** (and PR #49 for its network) |
 | P7 | No pull request merged into `main` on the day (every merge releases the app) | — |
 
 ### On the day
@@ -234,7 +234,7 @@ Write down the time of each step in the log at the end of this file.
 |---|---|
 | Next day | Watch the first sending day: senders, replies, matching and the portal numbers. **Done 10 Dec:** senders A–D, every sync and the agents ran against the new server; 147 shares recorded |
 | Next day | Test a password reset. **Done 10 Dec:** the email arrived; its link goes through `db.svdealflow.io` back to `svdealflow.io/reset-password` |
-| Next day | Point the weekly app backup at the new server (P6); delete the n8n test credential (P3) |
+| Next day | Point the weekly app backup at the new server (P6). **Done 10 Dec**; merge PR #49 before Sat 20:30 UTC. Delete the n8n test credential (P3). **Done 10 Dec** |
 | +1 week | Delete `~/sidana-db/cloud-source.env`; replace the Google client secret and remove the cloud redirect URI; pause the cloud project (keep it, don't delete) |
 | +1 month | Delete the cloud project once nobody has needed it |
 
