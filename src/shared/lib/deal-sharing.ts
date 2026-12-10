@@ -181,6 +181,95 @@ export const CATEGORY_LABEL: Record<DealCategory, string> = {
 /** "Responses" in the report: any category except none and bounced. */
 export const isResponse = (c: DealCategory) => c !== "none" && c !== "bounced";
 
+// ---------------------------------------------------------------- every match, shared or not
+
+/**
+ * Where one matched investor firm stands for a startup. "shared" when any PIPELINE row for
+ * the firm has deal_shared = Yes (the report's rule). Otherwise the latest row's next
+ * action decides: "Initial" = queued (matched, waiting to be sent); DROPPED / HOLD / PAUSED /
+ * CHECK as written by the team and the engine; anything else is "other".
+ */
+export type MatchStatus = "shared" | "queued" | "hold" | "paused" | "dropped" | "check" | "other";
+
+export const MATCH_STATUS_LABEL: Record<MatchStatus, string> = {
+  shared: "Shared",
+  queued: "Queued",
+  hold: "On hold",
+  paused: "Paused",
+  dropped: "Dropped",
+  check: "To check",
+  other: "Not shared",
+};
+
+const MATCH_STATUS_ORDER: MatchStatus[] = ["shared", "queued", "hold", "paused", "check", "other", "dropped"];
+
+export interface FirmMatch {
+  key: string;
+  firm: string;
+  /** People named after "Firm - " on the rows, in sheet order. */
+  people: string[];
+  owner: string;
+  matchType: string;
+  status: MatchStatus;
+  /** For shared firms: the pair (date, response category). */
+  pair: DealPair | null;
+  /** For firms not shared: the latest next action, as written in the sheet. */
+  reason: string;
+}
+
+export function unsharedStatus(nextAction: string): MatchStatus {
+  const a = s(nextAction);
+  if (/^initial\b/i.test(a)) return "queued";
+  if (/^dropped\b/i.test(a)) return "dropped";
+  if (/^hold\b/i.test(a)) return "hold";
+  if (/^paused\b/i.test(a)) return "paused";
+  if (/^check\b/i.test(a)) return "check";
+  return "other";
+}
+
+/**
+ * One entry per investor firm matched to the startup, from all its PIPELINE rows (shared or
+ * not). `pairs` are the shared pairs (categorizedPairs) so shared firms carry their category.
+ */
+export function firmMatches(rows: PipelineRow[], pairs: DealPair[]): FirmMatch[] {
+  const pairByFirm = new Map(pairs.map((p) => [nz(firmOf(p.investor)), p]));
+  const firms = new Map<string, FirmMatch>();
+  for (const r of [...rows].sort((a, b) => a.row_no - b.row_no)) {
+    const inv = s(r.investor);
+    if (!s(r.startup) || !inv) continue;
+    const firm = firmOf(inv).trim();
+    const key = nz(firm);
+    if (!key) continue;
+    const person = inv.includes(" - ") ? inv.slice(inv.indexOf(" - ") + 3).trim() : "";
+    const x =
+      firms.get(key) ??
+      ({ key, firm, people: [], owner: "", matchType: "", status: "other", pair: null, reason: "" } satisfies FirmMatch);
+    if (person && !x.people.includes(person)) x.people.push(person);
+    if (s(r.owner)) x.owner = s(r.owner);
+    if (s(r.match_type)) x.matchType = s(r.match_type);
+    if (s(r.next_action)) x.reason = s(r.next_action);
+    firms.set(key, x);
+  }
+  for (const x of firms.values()) {
+    x.pair = pairByFirm.get(x.key) ?? null;
+    x.status = x.pair ? "shared" : unsharedStatus(x.reason);
+    if (x.pair) x.reason = "";
+  }
+  return [...firms.values()].sort(
+    (a, b) =>
+      MATCH_STATUS_ORDER.indexOf(a.status) - MATCH_STATUS_ORDER.indexOf(b.status) ||
+      (a.pair && b.pair ? (a.pair.date < b.pair.date ? 1 : a.pair.date > b.pair.date ? -1 : 0) : 0) ||
+      a.firm.localeCompare(b.firm),
+  );
+}
+
+/** Counts per status, for summaries. */
+export function matchStatusCounts(matches: FirmMatch[]): Record<MatchStatus, number> {
+  const c = { shared: 0, queued: 0, hold: 0, paused: 0, dropped: 0, check: 0, other: 0 } as Record<MatchStatus, number>;
+  for (const m of matches) c[m.status] += 1;
+  return c;
+}
+
 // ---------------------------------------------------------------- periods (IST days)
 
 export type PeriodKind = "today" | "week" | "month" | "day" | "pickmonth";

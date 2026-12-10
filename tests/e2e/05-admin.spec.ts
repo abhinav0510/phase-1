@@ -52,8 +52,11 @@ test.describe("admin pages", () => {
     await expect(main).toContainText("Demo Capital");
     await expect(main).toContainText("Pre-seed");
     await expect(main).toContainText("MIS");
-    // The team does see internal matches.
-    await expect(main).toContainText("Paused Fund Internal");
+    // Investor matches come from PIPELINE: shared, queued and dropped firms, all visible to the team.
+    await expect(main).toContainText("Investor matches");
+    await expect(main).toContainText("2 shared · 1 queued · 1 dropped");
+    await expect(main.locator('[data-match-status="queued"]')).toContainText("Queue Fund Alpha");
+    await expect(main.locator('[data-match-status="dropped"]')).toContainText("Paused Fund Internal");
   });
 
   test("an unknown startup doesn't crash", async ({ page }) => {
