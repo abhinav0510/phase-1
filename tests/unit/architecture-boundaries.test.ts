@@ -57,6 +57,28 @@ describe("client, server and shared boundaries", () => {
   });
 });
 
+describe("one source for every number (v1 database, goal B3)", () => {
+  const V1 = path.join("src", "server", "data", "v1");
+  const outsideV1 = () => sourceFiles("src").filter((f) => !f.startsWith(V1 + path.sep));
+
+  // Tables that exist only in the v1 design (db/migrations/0002-0006). Today's tables are not listed.
+  const V1_TABLES = [
+    "deals", "deal_messages", "deal_events", "investor_contacts", "investor_criteria", "startup_pitch",
+    "startup_documents", "meeting_notes", "team_members", "team_permissions", "mailboxes", "audit_log",
+    "workflow_controls", "send_limits", "startup_visibility", "founder_hidden_items", "visibility_template",
+  ];
+
+  it("only src/server/data/v1 reads the v1 tables", () => {
+    const pattern = new RegExp(`\\.from\\(\\s*["'\`](${V1_TABLES.join("|")})["'\`]`);
+    expect(outsideV1().filter((f) => pattern.test(readFileSync(f, "utf8")))).toEqual([]);
+  });
+
+  it("only src/server/data/v1 calls the shared number functions", () => {
+    const pattern = /\.rpc\(\s*["'`](startup_summary|startup_meetings|investor_summary|deal_board|daily_report)["'`]/;
+    expect(outsideV1().filter((f) => pattern.test(readFileSync(f, "utf8")))).toEqual([]);
+  });
+});
+
 describe("investor privacy (Phase 2)", () => {
   // Pass reasons and revisit triggers are for the investor and Sidana's team only.
   it("no founder page or founder data function reads pass reasons or triggers", () => {

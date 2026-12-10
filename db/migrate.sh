@@ -23,7 +23,7 @@ CMD=${1:-status}
 PSQL=(psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 --no-psqlrc)
 sha() { if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 
-host=$("${PSQL[@]}" -At -c "select coalesce(inet_server_addr()::text,'local socket') || ' / ' || current_database()")
+host=$("${PSQL[@]}" -At -c "select coalesce(host(inet_server_addr()),'local socket') || ' / ' || current_database()")
 echo "Target: $host"
 
 "${PSQL[@]}" <<'SQL'
@@ -68,7 +68,7 @@ case "$CMD" in
   apply)
     [[ ${#pending[@]} -gt 0 ]] || { echo "Nothing to apply."; exit 0; }
     echo "Will apply:"; for f in "${pending[@]}"; do echo "  $(basename "$f")"; done
-    dbhost=$("${PSQL[@]}" -At -c "select coalesce(inet_server_addr()::text,'local')")
+    dbhost=$("${PSQL[@]}" -At -c "select coalesce(host(inet_server_addr()),'local')")
     if [[ "$dbhost" != "local" && "$dbhost" != "127.0.0.1" && "$dbhost" != "::1" && "${MIGRATE_CONFIRM:-}" != "$dbhost" ]]; then
       read -r -p "Type the database host ($dbhost) to continue: " ans
       [[ "$ans" == "$dbhost" ]] || { echo "Cancelled."; exit 1; }

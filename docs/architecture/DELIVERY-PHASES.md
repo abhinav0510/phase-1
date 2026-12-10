@@ -1,6 +1,8 @@
 # Sheet → Supabase: delivery phases (tech-lead plan)
 
-Draft: 3 December 2026. Status: **plan only. Nothing has been built, changed or run.**
+Draft: 3 December 2026. Updated 9 December 2026 with the client's sign-off answers (§8).
+Status: **signed-off plan. The sheet migration itself has not started.** Done so far: the self-hosted
+database and its backups, and the n8n audit fixes (Phase 0).
 
 Builds on:
 - `DB-CRM-MIGRATION-AND-DECOUPLING-PLAN.md`: failure modes F1–F7, the safety gate, the deletion gate.
@@ -51,15 +53,8 @@ Five rules make Goal B hold:
 Plus a **nightly parity test**: for every startup, call the same functions as the founder, as the team
 and as the CRM, and compare. Any difference raises an alert the next morning.
 
-Example definitions for the dictionary (to be agreed in Phase 0):
-
-| Number | Definition |
-|---|---|
-| Scheduled meetings | `meetings` rows with `status = 'scheduled'` and `scheduled_at` after now (IST) |
-| Second meetings | the same rows with `is_second = true` |
-| Meetings held | `status = 'held'` |
-| Investors shared with | distinct firms with a `deal_messages` row of step `initial` and status `sent` |
-| Replies | deals with at least one `reply` event |
+The agreed definitions (scheduled meeting, second meeting, reply, active deal and the rest) are in
+`METRIC-DICTIONARY.md`, signed off on 9 Dec 2026.
 
 ---
 
@@ -83,8 +78,8 @@ Example definitions for the dictionary (to be agreed in Phase 0):
 
 | Environment | What it is | Used for |
 |---|---|---|
-| Production | The current Supabase project, upgraded to Pro; the live n8n workflows | Real data and sends |
-| Rehearsal | A temporary second Supabase project (or a branch on Pro) | Migration rehearsals, function tests, destructive tests |
+| Production | Self-hosted Supabase on the svdealflow.io server (`deploy/db/`); the live n8n workflows | Real data and sends |
+| Rehearsal | A throwaway copy restored from backup on the same server (`deploy/db/cloud-copy.sh`, restore test) | Migration rehearsals, function tests, destructive tests |
 | n8n shadow copies | Copies of each workflow suffixed `-DB`, inactive, pointing at the safety gate | Dry runs and shadow comparison; never send |
 | Local | `dev:mock` path in the app | Portal and CRM development |
 
@@ -96,12 +91,12 @@ Example definitions for the dictionary (to be agreed in Phase 0):
 
 | Work | Owner | Notes |
 |---|---|---|
-| Upgrade Supabase to Pro; prove a restore on the rehearsal project | Tech lead | Daily backups; restore timed and written up |
+| ~~Upgrade Supabase to Pro~~ Self-hosted Supabase with continuous backup; prove a restore | Tech lead | **Done 5–6 Dec 2026**: running on the server, every change backed up to B2, restore test passed |
 | Shared n8n error workflow on every active workflow | Automation | Goal A3 depends on it |
-| Fix the audit findings: ENGINE-DAILY pause check, write-tool `dry` flag, open webhooks, "inactive" portal workflows that run | Automation | `DB-SCHEMA-DESIGN.md` §7.4 |
+| Fix the audit findings: ENGINE-DAILY pause check, write-tool `dry` flag, open webhooks, "inactive" portal workflows that run | Automation | `DB-SCHEMA-DESIGN.md` §7.4. **Done 6 Dec 2026** except the Weekly Founder Update links, left open by the client's choice |
 | **Expected-run monitor**: a table of each scheduled workflow and when it should run; alert if a run is missing or failed | Automation | Today a silent sender failure can go unnoticed for a day |
 | **Baseline**: 2 weeks of daily numbers (sends, follow-ups, replies, meetings per owner) captured from the sheet | Data | The yardstick for every later comparison |
-| **Metric dictionary** drafted and signed off by the founder | Tech lead + founder | Goal B2 |
+| **Metric dictionary** drafted and signed off by the founder | Tech lead + founder | Goal B2. **Done 9 Dec 2026** (`METRIC-DICTIONARY.md`) |
 | Export all 72 active workflows to the repo | Automation | Change history and rollback |
 | Freeze the sheet's structure (no new tabs or columns without notice) | Ops | Runbook P6 |
 
@@ -222,8 +217,10 @@ Phase 7                                                        ██ ██
 Phase 8                                                              ██ ██
 ```
 
-About **18 weeks**. Goal B (same numbers everywhere) lands around week 8, long before any automation is
-touched. Deal sharing is paused only during the short weekend windows in Phase 6.
+About **18 weeks** for the migration itself; with the client's additions in §7 (Control Center,
+founder visibility, permissions, CRM onboarding) about **24 weeks**. Goal B (same numbers everywhere)
+lands around week 9, long before any automation is touched. Deal sharing is paused only during the
+short Saturday windows in Phase 6.
 
 ---
 
@@ -261,9 +258,10 @@ can see. Agreed scope:
 | Run log | Every run: started, finished, what it sent or changed, errors, with links to the deal | Live |
 
 Rules that protect the system:
-- Caps above a mailbox's safe sending limit show a warning and need the owner role to confirm (protects
-  Gmail reputation).
-- Only admin roles can change controls; every change is written to `audit_log` (who, when, old → new).
+- Caps above a mailbox's safe sending limit show a warning and need the `controls.caps_above_safe`
+  permission to confirm (protects Gmail reputation). Only the super admin has it unless they grant it.
+- Each control needs its own permission (§7.4); every change is written to `audit_log` (who, when,
+  old → new).
 - Settings live in `app_config`, read by the database functions n8n calls (`claim_due_sends` etc.), so a
   workflow cannot ignore them.
 - ENGINE-DAILY and every other sender get the pause check (fixes the gap found in the audit).
@@ -272,7 +270,7 @@ Rules that protect the system:
 
 | Control | Detail |
 |---|---|
-| Default visibility template | Which portal sections founders see: investor/firm names, pipeline stages, counts, meeting details, email content, documents, match reasons |
+| Default visibility template | Which portal sections founders see: investor/firm names, pipeline stages, counts, meeting details, email content, documents, match reasons. **Agreed default:** all on except email content and match reasons, which the team switches on per founder |
 | Per-founder override | Show or hide any section for one startup |
 | Hide single items | Hide a specific deal, investor or meeting from one founder |
 | "View as founder" | Team previews exactly what a founder sees before changing anything |
@@ -293,41 +291,99 @@ Fit with existing rules:
 | Visibility tables, RLS, "View as founder" | Phase 3 | ~1.5 weeks |
 | Control Center read-only (run log, queue, status) | Phase 4 | ~0.5 week |
 | Controls switched on (pause, caps, per-workflow, queue actions) | Each control goes live with its Phase 6 wave | ~1.5 weeks |
+| Per-admin permissions: tables and checks (§7.4) | Phase 1 | ~0.5 week |
+| Per-admin permissions: "Team & access" screen for the super admin | Phase 4, before any control goes live | ~0.5 week |
+| Startup onboarding in the CRM (§7.5) | Phase 7, with CRM editing | ~1.5 weeks |
 
-New total: about **21–22 weeks**. Until a wave is switched, its controls work through the sheet's CONFIG
-tab as today. Anything outside §7.1–7.2 is a change request.
+New total: about **24 weeks** (was 21–22; the two requests added 9 Dec 2026 account for ~2.5 weeks). Until
+a wave is switched, its controls work through the sheet's CONFIG tab as today. Anything outside
+§7.1–7.5 is a change request.
+
+### 7.4 Per-admin permissions (requested 9 Dec 2026, accepted)
+
+One **super admin**, named by the client, gives other team members access and chooses what each one
+can do. Permissions replace the single "admin" and "owner" roles above.
+
+| Permission | Allows |
+|---|---|
+| `admins.manage` | Add or remove team members and change their permissions (super admin only by default) |
+| `controls.pause` | Global, per-workflow, per-startup and per-mailbox pause and resume |
+| `controls.caps` | Change sending caps, batch size, follow-up gaps and send windows up to the safe limit |
+| `controls.caps_above_safe` | Confirm caps above a mailbox's safe limit |
+| `queue.manage` | Hold, release or cancel single sends |
+| `matching.run` | Re-run matching; exclude an investor from a startup |
+| `visibility.manage` | Founder visibility template, per-founder overrides, hidden items |
+| `startups.onboard` | Onboard a new startup (§7.5) |
+| `records.edit` | Edit startups, investors, deals and theses in the CRM (Phase 7) |
+| `thesis.approve` | Approve or reject agent thesis proposals |
+
+The database checks the permission (`has_permission()`), not only the screen, so a team member can't
+get around it from the browser. Every grant and removal is written to `audit_log`.
+
+### 7.5 Startup onboarding in the CRM (requested 9 Dec 2026, accepted)
+
+A CRM form to onboard a new startup, replacing the onboarding rows typed into STARTUPS, STARTUP_PROFILE
+and Founders Info today:
+
+- **Asks for every onboarding detail:** company, founders and contacts, sector, stage, raise, revenue,
+  pitch highlights, deck and documents, and the **team owner** who manages the startup. Owners come
+  from the team list; a team member can be added before they have a login.
+- **One save writes everything** through one database function (`onboard_startup()`): `startups`,
+  `startup_contacts`, `startup_match_profile`, `startup_pitch`, `startup_documents`. It refuses a
+  duplicate company name or alias.
+- **The saved details are what founders, investors and n8n deal sharing use.** The startup is queued
+  for matching at once; deal sharing starts only when the team sets it to active.
+- **Founder data is final still holds:** once a founder edits their own details in the portal, the
+  founder's values win.
+- Lands in Phase 7 with CRM editing, when the database is the master copy. Until then onboarding stays in
+  the sheet.
+
+### 7.6 Later, outside this phase
+
+- **Developer dashboard** (workflow stats, errors and logs in one screen): requested 9 Dec 2026 for
+  after this phase. The System health page (§6) covers the monitoring this phase needs.
 
 ---
 
 ## 8. Before building starts: sign-off checklist
 
-Schema status (5 Dec 2026): `DB-SCHEMA-DESIGN.md` now covers every sheet tab, the Control Center
-(module K), founder visibility (module L) and thesis change review. 39 tables in the design.
+Schema status (9 Dec 2026): `DB-SCHEMA-DESIGN.md` covers every sheet tab, the Control Center
+(module K), founder visibility (module L), thesis change review and per-admin permissions. 41 tables
+in the design.
 
-### 8.1 Decisions only the client / founder can make
+### 8.1 Decisions only the client / founder can make: answered 9 Dec 2026
 
-| # | Decision | Proposed answer |
+Answered in writing by the client on 9 Dec 2026 (shared decision document; names are kept there, not
+in this public repo).
+
+| # | Decision | Answer |
 |---|---|---|
-| 1 | Sign off the two goals in §1 (A1–A5 instead of "zero failures") | As written |
-| 2 | Hosting | Self-hosted Supabase on the svdealflow.io server (checked 4 Dec: 2 CPU, 8 GB, <1 GB used); upgrade to 4 CPU in place when the CRM goes live |
-| 3 | Metric dictionary: exact meaning of "scheduled meeting", "second meeting", "active deal", "reply" etc. | Draft from today's sheet formulas, founder signs |
-| 4 | Default founder visibility: which sections founders see out of the box | All on except email content and match reasons |
-| 5 | Who may change controls (admin role) and who confirms caps above the safe limit (owner role) | Names from the client |
-| 6 | Deal owner when PIPELINE and STARTUPS disagree (2,398 rows) | Per-deal owner wins |
-| 7 | Money fields: US$ rate, keep original currency | Fixed rate per import, keep original |
-| 8 | Saturday-morning windows when sending can pause for cut-over waves | 4 Saturdays in Phase 6 |
-| 9 | Owners: tech lead, automation (n8n), data (migration), ops (team process); who checks each step | Names from the client |
+| 1 | Sign off the two goals in §1 (A1–A5 instead of "zero failures") | Accepted as written |
+| 2 | Hosting | Self-hosted Supabase on the svdealflow.io server. Confirmed; already running |
+| 3 | Metric dictionary | Agreed: `METRIC-DICTIONARY.md`. A second meeting counts once booked; "active deal" uses the 60-day rule and may change later |
+| 4 | Default founder visibility | All on except investor email content and match reasons, which the team switches on per founder. Founders see the startup details they gave at onboarding |
+| 5 | Who controls the system | One super admin, named by the client, who grants other admins and chooses what each can do (§7.4) |
+| 6 | Deal owner when PIPELINE and STARTUPS disagree (2,398 rows) | Per-deal (PIPELINE) owner wins |
+| 7 | Money fields | Stored in INR at a fixed 1 US$ = ₹100; the original amount and currency are kept too |
+| 8 | Saturday windows for cut-over waves | Agreed. Deal sharing already pauses on Saturdays; windows avoid the Weekly Founder Update (Sat 10:00 IST) |
+| 9 | Owners | One developer owns tech, automation and data, and also owns team process and checks each step (named in the decision document) |
+
+Added by the client in the same answers: startup onboarding in the CRM and per-admin permissions
+(accepted, §7.4–7.5), and a developer dashboard (later, §7.6).
 
 ### 8.2 Technical choices (proposed, we decide unless the client objects)
 
 - Quarantine ceiling for go/no-go: under 1% of rows overall, zero in CONFIG, TEMPLATES, STARTUPS.
 - ERROR LOG: last 30 days migrated, the rest archived.
 - Agent/research thesis changes go through `thesis_change_proposals`; portal and team edits apply directly.
-- Timing against the "no Phase 2 commits before launch" rule: n8n fixes and monitoring can start
-  now; repo changes wait until it lifts or the client says otherwise.
+- Database work is committed on branches with pull requests (approved 5 Dec 2026).
+- With one person owning tech, automation and data, the "who checks each step" role is filled by the
+  automated checks (contract tests, shadow comparison, parity test, restore test) plus a written
+  go/no-go note before every Phase 6 wave, shared with the client.
 
 ### 8.3 Build starts when
 
-1. §8.1 is answered in writing.
-2. The schema document is reviewed and frozen as **v1** (later changes go through a short change note).
-3. Phase 0 server work is approved (install on the svdealflow.io server).
+1. ~~§8.1 is answered in writing.~~ Done 9 Dec 2026.
+2. ~~The schema document is reviewed and frozen as **v1**.~~ Frozen 9 Dec 2026; later changes go
+   through a short change note at the end of `DB-SCHEMA-DESIGN.md`.
+3. ~~Phase 0 server work is approved.~~ Done: self-hosted Supabase installed and backed up (5–6 Dec 2026).

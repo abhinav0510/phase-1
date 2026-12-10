@@ -1,6 +1,8 @@
 # Sidana deal desk: database schema design
 
-Draft: 2 December 2026. Status: **design proposal. Nothing has been created or changed in Supabase, n8n or the sheet.**
+Draft: 2 December 2026. **Version 1, frozen 9 December 2026** after the client's sign-off
+(`DELIVERY-PHASES.md` §8). Later changes are listed in §8 (change notes). None of these tables have been
+created yet; the migrations are built from this document in Phase 1.
 
 Companion to `DB-CRM-MIGRATION-AND-DECOUPLING-PLAN.md` (decided there: Supabase stays the
 single primary database; the Pilot sheet is retired and deleted after the CRM launch).
@@ -239,7 +241,7 @@ erDiagram
 
 | Module | Tables | Replaces |
 |---|---|---|
-| **A. Identity & team** | `app_users`, `investor_portal_access`, `team_members`, `mailboxes` | CONFIG owners, 5 team-naming schemes |
+| **A. Identity & team** | `app_users`, `investor_portal_access`, `team_members`, `mailboxes`, `permissions`, `team_permissions` | CONFIG owners, 5 team-naming schemes, the single admin role |
 | **B. Startups** | `startups`, `startup_contacts`, `startup_aliases`, `startup_match_profile`, `startup_pitch`, `startup_documents`, `startup_profiles`*, `startup_financial_*`* | STARTUPS, STARTUP_PROFILE, Founders Info, documents sheet, `startup_decks`, `startup_mis_files`, `name_alias` |
 | **C. Investors** | `investors`, `investor_contacts`, `investor_criteria`, `investor_criteria_history`, `thesis_change_proposals`, `email_suppressions` | INVESTORS, INVESTOR_CRITERIA, THESIS SNAPSHOT, BOUNCES, `investor_thesis` |
 | **D. Matching** | `matches`, `rematch_queue` | engine output, the "fetch thesis only if changed" step |
@@ -268,11 +270,13 @@ create table startups (                       -- exists; add/standardise these c
   mailbox_id       smallint references mailboxes(id),     -- which sender mailbox shares it
   sector           text, stage text,
   raise_inr_cr     numeric, recommended_raise_cr numeric,
+  original_amounts jsonb not null default '{}',           -- {field: {amount, currency}} when not entered in INR
   revenue_note     text,
   send_day         smallint,                              -- 1–5 weekday
-  status           text not null default 'active'         -- active | paused | closed
-                   check (status in ('active','paused','closed')),
+  status           text not null default 'active'         -- onboarding | active | paused | closed
+                   check (status in ('onboarding','active','paused','closed')),
   pause_reason     text,
+  onboarded_by     smallint references team_members(id), onboarded_at timestamptz,
   created_at timestamptz default now(), updated_at timestamptz default now()
 );
 create table startup_aliases (alias text primary key, startup_id bigint not null references startups(id));
@@ -329,6 +333,7 @@ create table investor_criteria (              -- ONE thesis per firm (team, agen
   stage_min text, stage_max text,
   cheque_min_cr numeric, cheque_max_cr numeric, lead_max_cr numeric, round_max_cr numeric,
   arr_min_cr numeric, arr_min_strict boolean, revenue_required boolean,
+  original_amounts jsonb not null default '{}',          -- cheque/round sizes as stated, if not in INR
   women_only boolean, excludes_jain_sensitive boolean, geography_scope text,
   thesis_summary text, evidence text, sources text, confidence text, conflicts text,
   status text, confirmed text, review_reason text, reviewer_decision text, reviewer_notes text,
@@ -384,6 +389,7 @@ create table deals (
     ('planned','deferred','active','replied','interested','meeting','passed','bounced','closed')),
   current_stage text,
   response_kind text, response_text text, pass_reason text, committed_cr numeric,
+  original_amounts jsonb not null default '{}',          -- committed amount as stated, if not in INR
   is_paused boolean not null default false, pause_reason text,
   next_action text, next_due date, notes text,           -- DEFERRED tab is NOT migrated (auto-reply noise, §6)
   first_shared_at timestamptz, last_contact_at timestamptz,
@@ -520,6 +526,32 @@ create table mailboxes (                      -- replaces CONFIG OWNER_*, "MB2�
   daily_total_cap int, daily_new_cap int, active boolean default true
 );
 -- Every "mailbox text" / "owner text" column above becomes mailbox_id / owner_id.
+-- team_members.user_id may stay null: an owner can be added before they have a login (onboarding, §7.5
+-- of DELIVERY-PHASES); the login is linked when their account is created.
+
+-- Per-admin permissions (DELIVERY-PHASES §7.4). Replaces the single admin/owner roles.
+create table permissions (                    -- the catalogue; fixed list, seeded by migration
+  key text primary key,                                 -- 'admins.manage','controls.pause','controls.caps',
+  label text not null, description text                 -- 'controls.caps_above_safe','queue.manage','matching.run',
+);                                                      -- 'visibility.manage','startups.onboard','records.edit','thesis.approve'
+create table team_permissions (               -- who may do what
+  member_id smallint references team_members(id) on delete cascade,
+  permission_key text references permissions(key),
+  granted_by smallint references team_members(id), granted_at timestamptz default now(),
+  primary key (member_id, permission_key)
+);
+alter table team_members add column is_super_admin boolean not null default false;
+create unique index one_super_admin on team_members (is_super_admin) where is_super_admin;
+-- has_permission(key): true for the super admin, otherwise a team_permissions row for the signed-in
+-- user's team member. Used by RLS on every Control Center / visibility / CRM-edit table and checked
+-- inside every function that changes them. Only holders of admins.manage can write team_permissions;
+-- nobody can remove the super admin's flag except by a migration. Grants are audited by trigger.
+
+-- Onboarding (DELIVERY-PHASES §7.5): onboard_startup(payload jsonb) returns startup_id.
+-- One transaction: startups (status 'onboarding', owner_id, onboarded_by/at) + startup_contacts +
+-- startup_match_profile + startup_pitch + startup_documents; refuses a name or alias that already
+-- exists; queues the startup in rematch_queue. Needs has_permission('startups.onboard').
+-- Deal sharing starts only when the team sets status 'active'.
 
 -- ---------- H. Communication ----------
 -- mail_log: exists (55,900 rows). Add deal_id references deals(id); keep gmail_id as the key.
@@ -535,7 +567,7 @@ create table notifications (                  -- investor_notifications + founde
 -- chat_threads / chat_messages: exist; add foreign keys to startups/investors. Realtime on chat_messages.
 
 -- ---------- I. System ----------
-create table app_config (                     -- CONFIG; holds global_pause, caps, send window
+create table app_config (                     -- CONFIG; holds global_pause, caps, send window, fx_usd_inr (100)
   key text primary key, value jsonb not null, updated_by uuid, updated_at timestamptz default now()
 );
 create table automation_runs (                -- RUN LOG + pipeline_sync_runs + contact_sync_runs + ai_runs
@@ -583,7 +615,8 @@ create table visibility_sections (            -- the list of things that can be 
   key text primary key,                                 -- 'investor_names','firm_names','stages','counts',
   label text not null, description text                 -- 'meeting_details','email_content','documents','match_reasons'
 );
-create table visibility_template (            -- default for all founders
+create table visibility_template (            -- default for all founders; seeded: all visible except
+                                              -- 'email_content' and 'match_reasons' (sign-off decision 4)
   section_key text primary key references visibility_sections(key),
   visible boolean not null default true,
   updated_by smallint references team_members(id), updated_at timestamptz default now()
@@ -621,8 +654,9 @@ owner), `v_startup_funnel`, `v_owed_replies` (exists; repointed at `deals`/`mail
 | chat_threads / chat_messages | all | own startup's threads | own firm's threads |
 | notifications | all | own `user_id` | own `user_id` |
 | app_config, automation_*, audit_log, deal_messages, mail_log | all (audit read-only) | — | — |
-| workflow_controls, send_limits, visibility_* , startup_visibility, founder_hidden_items | read all; **change: admin role only** | — | — |
-| thesis_change_proposals | all; approve: admin | — | — |
+| workflow_controls, send_limits, visibility_* , startup_visibility, founder_hidden_items | read all; **change: needs the matching permission** (`controls.*`, `visibility.manage`) | — | — |
+| thesis_change_proposals | all; approve: `thesis.approve` | — | — |
+| permissions, team_permissions | read all; change: `admins.manage` | — | — |
 
 Founder rows above are further filtered by `founder_can_see()` (module L): a hidden section or
 item is removed in the database, not on the page.
@@ -747,18 +781,32 @@ on top, and still leave portals up to 30 minutes stale.
 
 These came out of the same audit. None was changed; they are recorded so the migration fixes them.
 
-1. **ENGINE-DAILY has no GLOBAL_PAUSE check.** It keeps writing PIPELINE while senders are paused.
+1. **Fixed 6 Dec 2026.** **ENGINE-DAILY has no GLOBAL_PAUSE check.** It keeps writing PIPELINE while senders are paused.
    (It doesn't send email.) In the new design `next_rematch_batch` honours the pause.
 2. **Several workflows described as "Inactive until launch" are active and running:**
    PORTAL-THESIS-WRITEBACK (38 runs in 3 days), PORTAL-FOUNDER-WRITEBACK (16), PORTAL-MEET-CREATE
    (1 run on 1 Dec, a calendar insert), SYNC-MATCH-PROFILE, FF-CONCLUSIONS-SYNC.
 3. **Inactive sub-workflows still execute when an agent calls them** (an unpublished reply tool ran
    52 times on 1 Dec). "Inactive" is not a safety switch for agent tools.
-4. **The write-PIPELINE tool's `dry` flag does not stop the write.**
+4. **Fixed 6 Dec 2026.** **The write-PIPELINE tool's `dry` flag does not stop the write.**
 5. **DB-READ fails about once an hour**: agents send raw SQL instead of a query name.
 6. **Several webhooks have no authentication** (SYNC-BOOK, BOUNCE-WATCH, ONB-TRACK, the Weekly
    Founder Update GET hooks). The Automation API in §7.2 requires a key on every call.
+   **6 Dec 2026:** the unused SYNC-BOOK, BOUNCE-WATCH and ONB-TRACK hooks are switched off; the
+   Weekly Founder Update hooks stay open by the client's choice until the new design replaces them.
 7. **Handbook is stale:** 72 active workflows (not 65), SYNC-PIPELINE every 15 min (not 5),
    sender times and caps changed (now 50/day total, 25 new), sender H and a new "Agent Tasks"
    spreadsheet are undocumented. The deletion gate in the decoupling plan §6.5 must use this
    audit's list, not the handbook's.
+
+---
+
+## 8. Change notes
+
+Version 1 was frozen on 9 Dec 2026. Every later change to the tables gets a dated line here before its
+migration is written.
+
+| Date | Change | Why |
+|---|---|---|
+| 9 Dec 2026 | v1 frozen. Added `permissions`, `team_permissions`, `team_members.is_super_admin`; `original_amounts` on `startups`, `investor_criteria`, `deals`; `startups.status` 'onboarding' + `onboarded_by/at`; `onboard_startup()`; `app_config.fx_usd_inr`; visibility template seed | Client sign-off answers (`DELIVERY-PHASES.md` §8.1, §7.4–7.5) |
+| 9 Dec 2026 | Phase 1 migrations `0002`–`0006` written. Where v1 meets a table that already exists and is written by the sheet syncs (`startups`, `investors`, `startup_contacts`, `startup_match_profile`, `matches`, `meetings`, `mail_log`, `chat_threads`), only optional columns are added. `startups.status` (an enum the syncs write) stays; the v1 value is the new `startups.lifecycle_status` until Phase 2 retires the enum. `meetings.held` stays next to the new `meetings.status`. Unique emails on `startup_contacts`, `startup_id` as the key of `startup_match_profile`, and the chat foreign keys (added `NOT VALID`) are enforced in Phase 2 after cleaning. Audit and version triggers on those existing tables also wait for Phase 2. `prospect_messages`, `send_limits` and the visibility sections are written out in full; `deal_events.kind` gained `bounced` and `status_changed`. | Phase 1 must not change anything today's syncs, n8n or portals use. Today's rows would fail the stricter rules before the Phase 2 clean-up |
