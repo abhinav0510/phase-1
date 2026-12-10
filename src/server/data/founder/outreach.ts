@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 import type { InvestorProfile, Match } from "@/shared/types/db";
 import { toRupees } from "@/shared/lib/currency";
-import { categorizedPairs, firmOf, nz, type DealCategory } from "@/shared/lib/deal-sharing";
+import { categorizedPairs, firmMatches, firmOf, nz, type DealCategory } from "@/shared/lib/deal-sharing";
 import { getStartupDeals } from "@/server/data/pipeline";
 import { createAdminClient, founderCache, ok, INVESTOR_PROFILE_COLS } from "./_internal";
 import { redactContacts } from "./matches";
@@ -29,6 +29,11 @@ export type OutreachRow = Match & {
 export interface Outreach {
   state: "ready" | "not_created" | "never_synced" | "read_failed";
   rows: OutreachRow[];
+  /**
+   * How many matched investor firms are queued (matched, not yet sent). A number only:
+   * founders don't see who is queued (decided 5 Nov 2026; count agreed 10 Dec 2026).
+   */
+  queued: number;
   syncedAt: string | null;
 }
 
@@ -37,13 +42,13 @@ const SHOWN_NONE: InvestorProfile = {
 } as unknown as InvestorProfile;
 
 export const getOwnOutreach = cache((startupId: number): Promise<Outreach> =>
-  founderCache("getOwnOutreach.v1", startupId, async () => {
+  founderCache("getOwnOutreach.v2", startupId, async () => {
     const admin = createAdminClient();
     const { data: startup } = ok(await admin.from("startups").select("name").eq("id", startupId).maybeSingle(), "startups");
     const name = (startup as { name: string | null } | null)?.name ?? null;
     const deals = await getStartupDeals(name);
-    if (deals.state !== "ready") return { state: deals.state, rows: [], syncedAt: deals.syncedAt };
-    if (!deals.rows.length) return { state: "ready", rows: [], syncedAt: deals.syncedAt };
+    if (deals.state !== "ready") return { state: deals.state, rows: [], queued: 0, syncedAt: deals.syncedAt };
+    if (!deals.rows.length) return { state: "ready", rows: [], queued: 0, syncedAt: deals.syncedAt };
 
     // A calendar meeting with the firm marks the deal as a meeting, as on the admin page.
     const meetings = (await getOwnMeetings(startupId)).map((m) => ({
@@ -52,6 +57,7 @@ export const getOwnOutreach = cache((startupId: number): Promise<Outreach> =>
       scheduled_at: m.scheduled_at,
     }));
     const pairs = categorizedPairs(deals.rows, meetings);
+    const queued = firmMatches(deals.rows, pairs).filter((m) => m.status === "queued").length;
 
     // Investor profiles (type, sectors, cheque) where the firm is in the investor book.
     const { data: inv } = ok(await admin.from("investors").select(INVESTOR_PROFILE_COLS).limit(5000), "investors");
@@ -89,7 +95,7 @@ export const getOwnOutreach = cache((startupId: number): Promise<Outreach> =>
           shares: p.rows,
         } as OutreachRow;
       });
-    return { state: "ready", rows, syncedAt: deals.syncedAt };
+    return { state: "ready", rows, queued, syncedAt: deals.syncedAt };
   }),
 );
 

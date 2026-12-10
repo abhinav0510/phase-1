@@ -189,7 +189,11 @@ export default async function FounderDashboard() {
             label="Investors Outreached"
             value={outreach.state === "ready" ? deals.length : "—"}
             icon={<Handshake className="h-4 w-4" />}
-            hint={outreach.state === "ready" ? `Replied: ${replied}${syncedNote ? ` · ${syncedNote}` : ""}` : "Updating, check back shortly"}
+            hint={
+              outreach.state === "ready"
+                ? [`Replied: ${replied}`, outreach.queued ? `${outreach.queued} more lined up` : null, syncedNote].filter(Boolean).join(" · ")
+                : "Updating, check back shortly"
+            }
           />
           </div>
         </Item>
@@ -218,7 +222,9 @@ export default async function FounderDashboard() {
           emptyTitle={outreach.state === "ready" ? "No investors outreached yet" : "Your outreach is updating"}
           emptyMessage={
             outreach.state === "ready"
-              ? "As soon as Sidana shares your deal with an investor, they appear here."
+              ? outreach.queued
+                ? `Sidana has lined up ${outreach.queued} investor${outreach.queued === 1 ? "" : "s"} for your deal. As soon as it is shared with one, they appear here.`
+                : "As soon as Sidana shares your deal with an investor, they appear here."
               : "We couldn't load your outreach just now. Reload the page in a minute."
           }
         />

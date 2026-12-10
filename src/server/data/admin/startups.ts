@@ -3,7 +3,7 @@ import { getAllFounderFacts } from "@/server/data/startup-facts";
 import "server-only";
 
 import { createAdminClient } from "@/server/integrations/supabase/admin";
-import type { AppUser, Investor, Match, Meeting, Startup } from "@/shared/types/db";
+import type { AppUser, Meeting, Startup } from "@/shared/types/db";
 import { flattenMeetingJoins } from "./meetings";
 
 export async function getStartupStatusDistribution(): Promise<
@@ -94,7 +94,6 @@ export async function listStartups(params: StartupListParams): Promise<{
 
 export interface StartupDetail {
   startup: Startup | null;
-  matches: (Match & { investor: Pick<Investor, "id" | "name" | "type" | "status"> | null })[];
   meetings: Meeting[];
   funding: any[];
   docs: any[];
@@ -102,15 +101,11 @@ export interface StartupDetail {
 
 export async function getStartupDetail(id: number): Promise<StartupDetail> {
   const admin = createAdminClient();
-  const [startupRes, matchesRes, meetingsRes, fundingRes, docsRes] =
+  // Investor matches come from PIPELINE on the page itself (getStartupDeals), not from the
+  // old matches table, which stopped being filled on 7 Nov 2026.
+  const [startupRes, meetingsRes, fundingRes, docsRes] =
     await Promise.all([
       admin.from("startups").select("*").eq("id", id).maybeSingle(),
-      admin
-        .from("matches")
-        .select("*, investor:investors(id,name,type,status)")
-        .eq("startup_id", id)
-        .order("priority", { ascending: true })
-        .limit(200),
       admin
         .from("meetings")
         .select("*, startup:startups(name), investor:investors(name)")
@@ -131,7 +126,6 @@ export async function getStartupDetail(id: number): Promise<StartupDetail> {
 
   return {
     startup: startupRes.data ? (await resolveRows([startupRes.data as Startup]))[0] : null,
-    matches: (matchesRes.data ?? []) as any[],
     meetings: ((meetingsRes.data ?? []) as any[]).map(flattenMeetingJoins),
     funding: fundingRes.data ?? [],
     docs: docsRes.data ?? [],

@@ -323,6 +323,10 @@ function buildBaseSeed() {
         pipe(10, "Demo Beta Labs", "Peak XV", "Yes", istDay(0)),
         pipe(11, "Demo Beta Labs", "Beta Only Ventures", "Yes", "2026-09-20", { investor_response: "Pass" }),
         pipe(12, "Demo Zeta Mobility", "Demo Dollar Fund", "Yes", "2026-09-25"),
+        // Matched but not shared: one queued, one dropped. The team sees both on the admin
+        // startup page; the founder sees only "1 more lined up", never the names.
+        pipe(13, "Demo Alpha Foods", "Queue Fund Alpha - Partner Q", "No", "", { next_action: "Initial" }),
+        pipe(14, "Demo Alpha Foods", "Paused Fund Internal", "No", "", { next_action: "DROPPED - not per strategy" }),
       ],
       pipeline_sync_runs: [
         { id: 1, started_at: new Date(Date.now() - 5 * 60000).toISOString(), finished_at: new Date(Date.now() - 4 * 60000).toISOString(), rows_read: 10, rows_written: 10, rows_removed: 0, ok: true, error: null },

@@ -18,7 +18,7 @@ import { toFounderMeetings, withPastMeetingsHeld } from "@/server/data/meetings"
 import { MeetingsTabs } from "./_components/meetings-tabs";
 import { dealShareCounts, sharesFromPairs } from "@/shared/lib/deal-shares";
 import { getStartupDeals } from "@/server/data/pipeline";
-import { categorizedPairs } from "@/shared/lib/deal-sharing";
+import { CATEGORY_LABEL, MATCH_STATUS_LABEL, categorizedPairs, firmMatches, matchStatusCounts, type MatchStatus } from "@/shared/lib/deal-sharing";
 import { DealSharesPanel } from "./_components/deal-shares-panel";
 import { RevenueExpensesChart, YearlyRevenueChart } from "@/app/(founder)/financials/_components/financial-charts";
 import { ProfileAnswers } from "@/client/components/admin/profile-answers";
@@ -33,6 +33,16 @@ import { formatLakh, formatDate, formatDateTime } from "@/shared/lib/utils";
 
 export const dynamic = "force-dynamic";
 
+const STATUS_TONE: Record<MatchStatus, "green" | "blue" | "amber" | "violet" | "gray" | "red"> = {
+  shared: "green",
+  queued: "blue",
+  hold: "amber",
+  paused: "violet",
+  check: "amber",
+  other: "gray",
+  dropped: "red",
+};
+
 export default async function StartupDetailPage({
   params,
 }: {
@@ -43,7 +53,7 @@ export default async function StartupDetailPage({
   const startupId = Number(id);
   if (!Number.isInteger(startupId)) notFound();
 
-  const [{ startup, matches, meetings, funding, docs }, mis, { profile }, fin, accounts, deck] = await Promise.all([
+  const [{ startup, meetings, funding, docs }, mis, { profile }, fin, accounts, deck] = await Promise.all([
     getStartupDetail(startupId),
     listMisFiles(startupId),
     getProfileForReview(startupId),
@@ -67,6 +77,13 @@ export default async function StartupDetailPage({
     investorMeetings.map((m) => ({ startup_name: startup.name, investor_name: [m.notes, m.investor_name].filter(Boolean).join(" "), scheduled_at: m.scheduled_at })),
   );
   const shares = sharesFromPairs(pairs, investorMeetings, nowMs);
+  // Every investor firm matched in PIPELINE, shared or not, with where it stands.
+  const firmList = firmMatches(deals.rows, pairs);
+  const firmCounts = matchStatusCounts(firmList);
+  const firmSummary = (["shared", "queued", "hold", "paused", "check", "other", "dropped"] as MatchStatus[])
+    .filter((k) => firmCounts[k] > 0)
+    .map((k) => `${firmCounts[k]} ${MATCH_STATUS_LABEL[k].toLowerCase()}`)
+    .join(" · ");
   const dealsFailed = deals.state !== "ready";
   const shareCounts = dealShareCounts(shares);
   const monthPoints = fin.ready ? monthlySeries(fin.months) : [];
@@ -244,46 +261,48 @@ export default async function StartupDetailPage({
       <Card>
         <CardHeader
           title="Investor matches"
-          subtitle={`${matches.length} match${matches.length === 1 ? "" : "es"}`}
+          subtitle={
+            dealsFailed
+              ? "Couldn't read PIPELINE just now. Reload in a minute."
+              : `${firmList.length} firm${firmList.length === 1 ? "" : "s"} matched in PIPELINE${firmSummary ? ` · ${firmSummary}` : ""}`
+          }
         />
         <CardBody className="p-0">
-          {matches.length === 0 ? (
+          {dealsFailed ? null : firmList.length === 0 ? (
             <div className="p-5">
-              <EmptyState title="No matches yet" />
+              <EmptyState title="No matches in PIPELINE yet" />
             </div>
           ) : (
-            <Table>
-              <THead>
-                <tr>
-                  <TH>Investor</TH>
-                  <TH>Type</TH>
-                  <TH>Match</TH>
-                  <TH>State</TH>
-                  <TH>Fit</TH>
-                  <TH>Priority</TH>
-                </tr>
-              </THead>
-              <TBody>
-                {matches.slice(0, 50).map((m) => (
-                  <TR key={m.id}>
-                    <TD className="font-medium text-navy-800">
-                      {m.investor?.name ?? `#${m.investor_id}`}
-                    </TD>
-                    <TD className="text-navy-500">{m.investor?.type ?? "—"}</TD>
-                    <TD className="text-navy-500">{m.type ?? "—"}</TD>
-                    <TD>
-                      <StatusBadge value={m.state} kind="match" />
-                    </TD>
-                    <TD className="text-navy-500">
-                      {[m.stage_fit && "stage", m.cheque_fit && "cheque"]
-                        .filter(Boolean)
-                        .join(", ") || "—"}
-                    </TD>
-                    <TD className="text-navy-500">{m.priority ?? "—"}</TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
+            <div className="max-h-[560px] overflow-y-auto">
+              <Table>
+                <THead>
+                  <tr>
+                    <TH>Investor</TH>
+                    <TH>Match</TH>
+                    <TH>Status</TH>
+                    <TH>Shared on / reason</TH>
+                    <TH>Owner</TH>
+                  </tr>
+                </THead>
+                <TBody>
+                  {firmList.map((m) => (
+                    <TR key={m.key}>
+                      <TD>
+                        <div className="font-medium text-navy-800" data-match-status={m.status}>{m.firm}</div>
+                        {m.people.length ? <div className="text-xs text-navy-400">{m.people.join(", ")}</div> : null}
+                      </TD>
+                      <TD className="text-navy-500">{m.matchType || "—"}</TD>
+                      <TD>
+                        <Badge tone={STATUS_TONE[m.status]}>{MATCH_STATUS_LABEL[m.status]}</Badge>
+                        {m.pair ? <div className="mt-1 text-xs text-navy-400">{CATEGORY_LABEL[m.pair.category]}</div> : null}
+                      </TD>
+                      <TD className="text-navy-500">{m.pair ? formatDate(m.pair.date) : m.reason || "—"}</TD>
+                      <TD className="text-navy-500">{m.owner || "—"}</TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            </div>
           )}
         </CardBody>
       </Card>

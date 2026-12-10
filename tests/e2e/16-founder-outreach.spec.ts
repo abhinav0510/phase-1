@@ -59,6 +59,21 @@ test.describe("founder outreach comes from the PIPELINE tab", () => {
     await expect(main).not.toContainText("Aditya");
   });
 
+  test("queued investors show as a count only: the founder never sees who is lined up", async ({ page }) => {
+    await asFounder(page, ID.alpha);
+    await page.goto("/dashboard");
+    await expect(kpi(page, "outreached")).toContainText("1 more lined up");
+    const main = page.locator("main");
+    await expect(main).not.toContainText("Queue Fund Alpha");
+    await expect(main).not.toContainText("Partner Q");
+    await expect(main).not.toContainText("Paused Fund Internal");
+    const html = await page.content();
+    expect(html).not.toContain("Queue Fund Alpha");
+    expect(html).not.toContain("Paused Fund Internal");
+    await page.goto("/overview");
+    await expect(page.locator("main")).toContainText("1 more lined up");
+  });
+
   test("a deal shared just now shows up for the founder", async ({ page }) => {
     test.setTimeout(150_000);
     const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
