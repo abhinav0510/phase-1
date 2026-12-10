@@ -28,3 +28,6 @@ networks:
   edge:
     name: sidana-edge-ci
     external: false
+  db:
+    name: sidana-db-ci
+    external: false

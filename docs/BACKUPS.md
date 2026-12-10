@@ -133,7 +133,14 @@ age-keygen -o sidana-backup-key.txt
 
 ### 2. Get the database address
 
-In Supabase, go to **Connect**, then **Session pooler**, and copy the URI with the database password filled in.
+Since the switch to the self-hosted database (9 Dec 2026) the backup connects straight to it over the
+`sidana-db_default` Docker network (the `db` network in `deploy/docker-compose.yml`):
+`postgresql://postgres:<POSTGRES_PASSWORD from ~/sidana-db/.env, URL-encoded>@supabase-db:5432/postgres`.
+Build it on the server without printing the password. `SUPABASE_URL` is `https://db.svdealflow.io`
+and `SUPABASE_SERVICE_ROLE_KEY` is `SERVICE_ROLE_KEY` from the same file.
+
+This backup still matters next to the nightly pgBackRest one: it is the only copy of the Storage files
+and the n8n workflows.
 
 ### 3. Create the off-site bucket
 
