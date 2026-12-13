@@ -110,7 +110,12 @@ end $$;
 do $$
 declare iid bigint; n int;
 begin
-  select id into iid from investors order by id limit 1;
+  -- An investor with no thesis yet: once the sheet loader has run, most investors already have one,
+  -- and a second thesis row for the same investor is refused by the primary key.
+  select id into iid from investors i
+   where not exists (select 1 from investor_criteria c where c.investor_id = i.id)
+   order by id limit 1;
+  if iid is null then raise exception 'check 6 needs an investor without a thesis'; end if;
   insert into investor_criteria (investor_id, cheque_min_cr, cheque_max_cr, source) values (iid, 1, 5, 'team');
   update investor_criteria set cheque_max_cr = 8 where investor_id = iid;
   select count(*) into n from investor_criteria_history where investor_id = iid;
