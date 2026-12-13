@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireAdmin } from "@/server/auth/session";
 import { Card, CardHeader, CardBody } from "@/client/components/admin/ui/card";
 import { Badge } from "@/client/components/ui/badge";
@@ -17,6 +18,17 @@ export default async function AdminSettings() {
             label="Role"
             value={<Badge tone="violet">{session.appUser?.role ?? "—"}</Badge>}
           />
+        </CardBody>
+      </Card>
+      <Card>
+        <CardHeader title="Founder dashboard numbers" />
+        <CardBody className="space-y-2 text-sm text-navy-600">
+          <p>
+            Compare each founder&apos;s dashboard numbers from the sheet and from the database before switching.{" "}
+            <Link href="/admin/founder-numbers" className="font-medium text-ocean-600 hover:underline">
+              Open the check
+            </Link>
+          </p>
         </CardBody>
       </Card>
       <Card>

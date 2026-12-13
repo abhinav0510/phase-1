@@ -2,7 +2,7 @@ import { getStartup } from "@/server/data/startup-facts";
 import Link from "next/link";
 import { ArrowRight, Handshake, ImagePlus, XCircle } from "lucide-react";
 import { requireFounder } from "@/server/auth/session";
-import { FOUNDER_STATUS, getOwnBranding, getOwnMeetings, getOwnOutreach, getOwnProfile, getOwnReplies, logoUrlFor, type MailReply, type OutreachRow } from "@/server/data/founder";
+import { FOUNDER_STATUS, getFounderNumbers, getOwnBranding, getOwnMeetings, getOwnOutreach, getOwnProfile, getOwnReplies, logoUrlFor, type MailReply, type OutreachRow } from "@/server/data/founder";
 import { isResponse, type DealCategory } from "@/shared/lib/deal-sharing";
 import { profileProgress } from "@/shared/lib/profile-fields";
 import {
@@ -55,13 +55,14 @@ function typeLabelOf(type: string | null | undefined): string | null {
 
 export default async function FounderDashboard() {
   const { startupId } = await requireFounder();
-  const [outreach, replies, s, branding, profile, meetings] = await Promise.all([
+  const [outreach, replies, s, branding, profile, meetings, numbers] = await Promise.all([
     getOwnOutreach(startupId),
     getOwnReplies(startupId),
     getStartup(startupId),
     getOwnBranding(startupId),
     getOwnProfile(startupId),
     getOwnMeetings(startupId),
+    getFounderNumbers(startupId),
   ]);
   const logoUrl = logoUrlFor(branding);
   // Investors with at least one meeting, each counted once.
@@ -74,6 +75,11 @@ export default async function FounderDashboard() {
   const deals: OutreachRow[] = outreach.rows;
   const passed = deals.filter((d) => d.category === "passed");
   const replied = deals.filter((d) => isResponse(d.category)).length;
+  // Headline numbers from the v1 database when the team has switched them on (app_config
+  // founder_numbers_source = "database"); otherwise null and the sheet counts above are used.
+  const outreachedCount = numbers?.investorsOutreached ?? deals.length;
+  const repliedCount = numbers?.replied ?? replied;
+  const ready = numbers != null || outreach.state === "ready";
 
   // The investor's own words, where their reply came in by email (contacts already hidden).
   const latestByInvestor = new Map<number, MailReply>();
@@ -187,11 +193,11 @@ export default async function FounderDashboard() {
           <KpiCard
             tone="accent"
             label="Investors Outreached"
-            value={outreach.state === "ready" ? deals.length : "—"}
+            value={ready ? outreachedCount : "—"}
             icon={<Handshake className="h-4 w-4" />}
             hint={
-              outreach.state === "ready"
-                ? [`Replied: ${replied}`, outreach.queued ? `${outreach.queued} more lined up` : null, syncedNote].filter(Boolean).join(" · ")
+              ready
+                ? [`Replied: ${repliedCount}`, outreach.queued ? `${outreach.queued} more lined up` : null, numbers ? null : syncedNote].filter(Boolean).join(" · ")
                 : "Updating, check back shortly"
             }
           />

@@ -39,3 +39,4 @@ export {
   listUnresolvedEngagements,
   listUnlinkedConclusions,
 } from "./portal";
+export { type FounderNumbersRow, type FounderNumbersCheck, getFounderNumbersCheck } from "./founder-numbers";
