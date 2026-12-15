@@ -7,7 +7,8 @@ Design: `docs/architecture/SHEET-TO-SUPABASE-MIGRATION-RUNBOOK.md` §3–5 and `
 |---|---|
 | `fetch-sheet.mjs` | Reads the tabs with a read-only Google service account; writes one JSON line per sheet row plus a checksum. No packages. |
 | `transform.sql` | The rules, as SQL functions in the `migration` schema. Re-created on every run. |
-| `run.sh` | On the server: snapshot → staging → rules → checks → report. Refuses the live database. |
+| `run.sh` | On the server: snapshot → staging → rules → checks → report. All or nothing: a failed check undoes the whole load. Refuses the live database unless `nightly.sh` runs it. |
+| `nightly.sh` | The nightly refresh (cron): off switch, sheet read, safety checks, backup, `run.sh`, run log, alert email, 14-day clean-up. |
 | `../migrations/0008_loader_staging.sql` | The `staging` and `migration` schemas, the review list and the reply rules. |
 
 ## Running it (on the server)
@@ -19,6 +20,41 @@ cd ~/sidana-db/loader && ./run.sh phase1_rehearsal
 It prints a line per step, the checks, a count per tab (loaded / merged / review / excluded), and the
 review list grouped by rule. Re-running the same snapshot gives the same result and changes nothing:
 `./run.sh phase1_rehearsal <snapshot-id>`.
+
+## Nightly refresh
+
+`nightly.sh <database>` runs every night at 23:30 IST, after the senders, agents and WF1 and before the
+03:00 backup:
+
+```bash
+# crontab -e (user deploy); the server runs on UTC
+0 18 * * * /home/deploy/sidana-db/loader/nightly.sh postgres
+```
+
+A night stops at the first problem and leaves the database as it was:
+
+1. **Off switch:** nothing happens unless the target database has `app_config` `nightly_refresh` = `true`.
+2. **Sheet read** with the read-only key in `~/sidana-db/sheet-reader.json`. Skipped if the sheet's
+   `GLOBAL_PAUSE` is set; failed if a tab is missing or PIPELINE has fewer rows than the last good night.
+3. **Backup** (live only): `backup/pg-backup.sh diff`. No backup, no load.
+4. **Load** with `run.sh`, all or nothing.
+5. **Run log** in `automation_runs` (workflow `nightly-refresh`: ok, skipped = null, failed = false, with
+   row counts). If `NIGHTLY_ALERT_TO` is set in `~/sidana-db/.env`, a failed night emails it through the
+   server's SMTP settings.
+6. **Clean-up:** sheet copies older than 14 days, in the database and on disk; logs after 60 days.
+
+Log: `logs/nightly-<date>.log` (owner-only).
+
+Turn it on or off for one database (no redeploy):
+
+```sql
+insert into app_config (key, value, description)
+values ('nightly_refresh', 'true', 'Nightly sheet refresh into the v1 tables')
+on conflict (key) do update set value = excluded.value, updated_at = now();   -- 'false' to stop
+```
+
+Test without reading the sheet: `NIGHTLY_SNAPSHOT=<snapshot-id> ./nightly.sh phase1_nightly` reuses a
+snapshot already in `snapshots/`.
 
 ## What this version loads
 
