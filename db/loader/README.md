@@ -34,8 +34,19 @@ review list grouped by rule. Re-running the same snapshot gives the same result 
 A night stops at the first problem and leaves the database as it was:
 
 1. **Off switch:** nothing happens unless the target database has `app_config` `nightly_refresh` = `true`.
-2. **Sheet read** with the read-only key in `~/sidana-db/sheet-reader.json`. Skipped if the sheet's
-   `GLOBAL_PAUSE` is set; failed if a tab is missing or PIPELINE has fewer rows than the last good night.
+2. **Sheet read**, read-only. Skipped if the sheet's `GLOBAL_PAUSE` is set; failed if a tab is missing
+   or PIPELINE has fewer rows than the last good night. Two ways in, same snapshot:
+   - **n8n sheet export** (used now): if `~/sidana-db/sheet-export.env` exists (`SHEET_EXPORT_URL`,
+     `SHEET_EXPORT_KEY`, mode 600), `fetch-sheet.mjs --n8n` asks the n8n workflow "SV — Pilot sheet export
+     for the nightly refresh" (`pgW59oEpUJcgr912`), which reads through n8n's existing Google login. It
+     serves only the Pilot sheet and the loader's tabs, refuses any request without the key (n8n holds
+     only its SHA-256), and saves no execution data. About 30 seconds. Chosen because the Google
+     organization blocks service account keys (`iam.disableServiceAccountKeyCreation`).
+   - **Service account key** at `~/sidana-db/sheet-reader.json`, used only when there is no
+     `sheet-export.env`.
+
+   To change the key: write a new `SHEET_EXPORT_KEY` (`openssl rand -hex 32`) into the env file and put
+   its SHA-256 in the workflow's "Check and build the read" node.
 3. **Backup** (live only): `backup/pg-backup.sh diff`. No backup, no load.
 4. **Load** with `run.sh`, all or nothing.
 5. **Run log** in `automation_runs` (workflow `nightly-refresh`: ok, skipped = null, failed = false, with

@@ -9,7 +9,8 @@
 # What a night does, stopping at the first problem:
 #   1. Only one run at a time; the night is skipped if the target database has app_config
 #      nightly_refresh other than true (the off switch).
-#   2. Reads the sheet (read-only key). Skips the night, touching nothing, if CONFIG GLOBAL_PAUSE is
+#   2. Reads the sheet, read-only, through our n8n sheet export (../sheet-export.env) or else a
+#      service account key (../sheet-reader.json). Skips the night, touching nothing, if CONFIG GLOBAL_PAUSE is
 #      set, a tab is missing, or PIPELINE has fewer rows than the last good night (a cut-short read).
 #   3. Live only: a backup first (pg-backup.sh diff). No backup, no load.
 #   4. run.sh: all or nothing. A failed check undoes the whole load.
@@ -76,13 +77,25 @@ if [[ -n ${NIGHTLY_SNAPSHOT:-} ]]; then   # testing only: reuse a snapshot alrea
   file=$here/snapshots/$snap.ndjson
   [[ -f $file && -f $file.meta.json ]] || fail "no snapshot $snap"
 else
-  key=${SHEET_KEY:-$base/sheet-reader.json}
-  [[ -r $key ]] || fail "no sheet key at $key"
   snap=$(date -u +%Y%m%dT%H%M%SZ)
   file=$here/snapshots/$snap.ndjson
-  docker run --rm -u "$(id -u):$(id -g)" -v "$here:/w" -v "$key:/key.json:ro" -w /w \
-    node:22-alpine node fetch-sheet.mjs /key.json "snapshots/$snap.ndjson" \
-    || fail "could not read the Pilot sheet"
+  export_env=${SHEET_EXPORT_ENV:-$base/sheet-export.env}
+  if [[ -r $export_env ]]; then
+    # Through our n8n sheet export (the Google organization blocks service account keys).
+    SHEET_EXPORT_URL=$(grep -m1 '^SHEET_EXPORT_URL=' "$export_env" | cut -d= -f2-) || true
+    SHEET_EXPORT_KEY=$(grep -m1 '^SHEET_EXPORT_KEY=' "$export_env" | cut -d= -f2-) || true
+    [[ -n $SHEET_EXPORT_URL && -n $SHEET_EXPORT_KEY ]] || fail "$export_env needs SHEET_EXPORT_URL and SHEET_EXPORT_KEY"
+    export SHEET_EXPORT_URL SHEET_EXPORT_KEY
+    docker run --rm -u "$(id -u):$(id -g)" -e SHEET_EXPORT_URL -e SHEET_EXPORT_KEY -v "$here:/w" -w /w \
+      node:22-alpine node fetch-sheet.mjs --n8n "snapshots/$snap.ndjson" \
+      || fail "could not read the Pilot sheet through n8n"
+  else
+    key=${SHEET_KEY:-$base/sheet-reader.json}
+    [[ -r $key ]] || fail "no way to read the sheet: neither $export_env nor $key"
+    docker run --rm -u "$(id -u):$(id -g)" -v "$here:/w" -v "$key:/key.json:ro" -w /w \
+      node:22-alpine node fetch-sheet.mjs /key.json "snapshots/$snap.ndjson" \
+      || fail "could not read the Pilot sheet"
+  fi
 fi
 
 checks=$(python3 - "$file" "$file.meta.json" "$here/snapshots" <<'PY'
