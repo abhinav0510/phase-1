@@ -51,6 +51,7 @@ function startup(id, name, extra = {}) {
     runway_months: null, score: null, scored_at: null, rule_tier: null, mandate_signed_on: "2026-01-15", mandate_closed_on: null,
     notes: null, created_at: NOW, updated_at: NOW, ask_currency: "INR", ask_amount: 5, ask_as_written: "INR 5 Cr", ask_source: "demo call",
     ask_updated_on: "2026-09-04", allocation_left_amount: null, allocation_left_as_written: null, allocation_source: null, allocation_updated_on: null,
+    lifecycle_status: "active", pause_reason: null, raise_inr_cr: 5,
     ...extra,
   };
 }
@@ -211,7 +212,7 @@ function buildBaseSeed() {
       allocation_left_as_written: "INR 2 Cr", score: 80, rule_tier: "A",
     }),
     startup(STARTUP.beta, "Demo Beta Labs", { sector: "HealthTech", notes: BETA_SECRET, revenue_note: BETA_SECRET, status: "blocked", ask_as_written: "INR 99 Cr" }),
-    startup(STARTUP.gamma, "Demo Gamma Robotics", { sector: "DeepTech" }),
+    startup(STARTUP.gamma, "Demo Gamma Robotics", { sector: "DeepTech", lifecycle_status: "paused", pause_reason: "Founder asked to wait for the new deck", bucket: "C" }),
     startup(STARTUP.delta, "Demo Delta Retail", { sector: "D2C" }),
     startup(STARTUP.epsilon, "Demo Epsilon Fintech", { sector: "FinTech", stage: "Series A" }),
     startup(STARTUP.zeta, "Demo Zeta Mobility", {
@@ -381,6 +382,34 @@ function buildBaseSeed() {
         { id: 3, deal_id: 9001, at: iso(-3), kind: "reply", actor: "sheet-loader", payload: { text: "Wants the data room", reply_kind: "interested", source: "sheet" } },
         { id: 4, deal_id: 9001, at: iso(-30), kind: "note", actor: "sheet-loader", payload: { legacy: { merged_into: "D90001" }, source: "sheet", date_unknown: true } },
         { id: 5, deal_id: 9002, at: iso(-40), kind: "passed", actor: "sheet-loader", payload: { pass_reason: "Too early for the fund", source: "sheet" } },
+      ],
+      // The rest of the read-only CRM: criteria, CONFIG, TEMPLATES, DEAL_OPS and the shared daily
+      // report (one row per owner per IST day; the mock's rpc handler picks the day asked for).
+      investor_criteria: [
+        { investor_id: INVESTOR.capital, status: "ACTIVE", sector_mode: "LIST", sectors_in: ["FNB_PACKAGED_FOOD", "SAAS_ENTERPRISE"], sectors_excluded: ["CRYPTO"],
+          models_in: ["B2B_SAAS"], models_excluded: [], stage_min: "SEED", stage_max: "PRE_SERIES_A", cheque_min_cr: 2, cheque_max_cr: 10, arr_min_cr: 1,
+          revenue_required: true, women_only: false, geography_scope: "India", thesis_summary: "Backs packaged food and SaaS with early revenue.", confidence: "HIGH", review_reason: null },
+      ],
+      app_config: [
+        { key: "global_pause", value: false, description: null, updated_at: iso(-1) },
+        { key: "daily_new_sends_per_mailbox", value: 25, description: null, updated_at: iso(-1) },
+        { key: "send_window", value: { tz: "Asia/Kolkata", start: "09:30", end: "18:30", days: [1, 2, 3, 4, 5] }, description: null, updated_at: iso(-1) },
+        { key: "followup_gaps_days", value: [2, 6, 10], description: null, updated_at: iso(-1) },
+      ],
+      email_templates: [
+        { key: "initial", subject: "{{startup}} | {{one_liner}}", version: 3, updated_at: iso(-20) },
+        { key: "fu1", subject: "Re: {{startup}} | {{one_liner}}", version: 1, updated_at: iso(-20) },
+      ],
+      workflow_controls: [],
+      followups: [],
+      doc_requests: [
+        { id: 1, deal_id: 9001, startup_id: STARTUP.alpha, investor_id: INVESTOR.capital, kind: "data_room", item: "Data room access", asked_on: date(-3),
+          status: "chasing", chases: 1, sent_on: null, notes: null },
+      ],
+      daily_report: [
+        { on_day: istDay(0), owner_id: 1, owner_name: "Aditya", first_emails: 3, followups: 2, replies: 1, passes: 0, meetings_booked: 0, meetings_held: 0 },
+        { on_day: istDay(0), owner_id: 2, owner_name: "Shradha", first_emails: 1, followups: 0, replies: 0, passes: 0, meetings_booked: 0, meetings_held: 0 },
+        { on_day: istDay(-1), owner_id: 2, owner_name: "Shradha", first_emails: 2, followups: 1, replies: 1, passes: 1, meetings_booked: 1, meetings_held: 0 },
       ],
       pipeline_sync_runs: [
         { id: 1, started_at: new Date(Date.now() - 5 * 60000).toISOString(), finished_at: new Date(Date.now() - 4 * 60000).toISOString(), rows_read: 10, rows_written: 10, rows_removed: 0, ok: true, error: null },

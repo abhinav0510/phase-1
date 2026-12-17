@@ -4,6 +4,7 @@
 // the client component (see sidebar.tsx).
 
 export type NavIcon =
+  | "crm"
   | "shares"
   | "dashboard"
   | "startup"
@@ -43,6 +44,7 @@ export const FOUNDER_NAV: NavItem[] = [
 
 export const ADMIN_NAV: NavItem[] = [
   { label: "Dashboard", href: "/admin", icon: "dashboard" },
+  { label: "CRM", href: "/admin/crm", icon: "crm" },
   { label: "Startups", href: "/admin/startups", icon: "startup" },
   { label: "Investors", href: "/admin/investors", icon: "investors" },
   { label: "Matches", href: "/admin/matches", icon: "matches" },

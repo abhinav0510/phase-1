@@ -18,11 +18,13 @@ import {
   Send,
   MessageSquare,
   Activity,
+  KanbanSquare,
   type LucideIcon,
 } from "lucide-react";
 import type { NavIcon } from "./nav";
 
 export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
+  crm: KanbanSquare,
   dashboard: LayoutDashboard,
   startup: Building2,
   financials: Wallet,

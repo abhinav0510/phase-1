@@ -108,10 +108,13 @@ export default async function CrmDealPage({ params }: { params: Promise<{ code: 
             <div>
               <p className="font-mono text-xs text-navy-500">{b.deal_code}</p>
               <h1 className="text-lg font-semibold text-navy-900">
-                <a href={`/admin/startups/${b.startup_id}`} className="hover:underline">
+                <a href={`/admin/crm/startups?view=all&open=${b.startup_id}`} className="hover:underline">
                   {b.startup_name}
                 </a>{" "}
-                <span className="text-navy-400">×</span> {b.investor_name}
+                <span className="text-navy-400">×</span>{" "}
+                <a href={`/admin/crm/investors?open=${b.investor_id}`} className="hover:underline">
+                  {b.investor_name}
+                </a>
               </h1>
             </div>
             <div className="flex flex-wrap items-center gap-1.5" data-deal-badges>

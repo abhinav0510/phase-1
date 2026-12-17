@@ -25,8 +25,20 @@ test.describe("CRM deals (team only, read-only)", () => {
     await expect(page.locator("main")).toContainText("Queue Ventures");
     await expect(page.locator("main")).not.toContainText("Passed Partners"); // not active
 
+    // A click opens the deal's panel (the walkthrough design); the panel links to the full page.
     await settle(page);
     await page.getByRole("link", { name: "D90001" }).click();
+    await expect(page).toHaveURL(/open=D90001/);
+    const panel = page.locator("[data-crm-drawer]");
+    await expect(panel.locator("[data-deal-badges]")).toContainText("interested");
+    await expect(panel).toContainText("Send the data room link");
+    await expect(panel.locator("[data-panel-timeline]")).toContainText("Investor replied");
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(page).not.toHaveURL(/open=/);
+
+    await page.getByRole("link", { name: "D90001" }).click();
+    await page.getByRole("link", { name: "Open the full deal page" }).click();
     await expect(page).toHaveURL(/\/admin\/crm\/deals\/D90001$/);
     await expect(page.locator("[data-deal-badges]")).toContainText("interested");
 

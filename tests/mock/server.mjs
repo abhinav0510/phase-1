@@ -230,8 +230,23 @@ function rest(req, url, body, res) {
   // live in db.deal_board and take the usual filters, paging and count.
   if (table === "rpc") {
     const fn = decodeURIComponent(url.pathname.split("/")[4] ?? "");
-    if (fn !== "deal_board") return send(res, 404, { code: "PGRST202", message: `Could not find the function public.${fn}` });
     const args = body && !Array.isArray(body) ? body : {};
+    // The shared number functions, worked out from the fake deal_board rows.
+    if (fn === "startup_summary" || fn === "investor_summary") {
+      const key = fn === "startup_summary" ? "startup_id" : "investor_id";
+      const id = Number(fn === "startup_summary" ? args.sid : args.iid);
+      const deals = (db.deal_board ?? []).filter((d) => d[key] === id);
+      const other = fn === "startup_summary" ? "investor_id" : "startup_id";
+      return send(res, 200, {
+        [key]: id, ...(fn === "startup_summary" ? { view: args.view ?? "team", investors_shared_with: new Set(deals.map((d) => d[other])).size } : { startups_shared: new Set(deals.map((d) => d[other])).size }),
+        active_deals: deals.filter((d) => d.is_active).length, replies: deals.filter((d) => d.replied).length,
+        scheduled_meetings: 0, meetings_held: 0, second_meetings: 0, as_of: new Date().toISOString(),
+      });
+    }
+    if (fn === "daily_report") {
+      return send(res, 200, (db.daily_report ?? []).filter((r) => r.on_day === args.on_day).map(({ on_day: _d, ...r }) => r));
+    }
+    if (fn !== "deal_board") return send(res, 404, { code: "PGRST202", message: `Could not find the function public.${fn}` });
     const rows = sortRows(filterRows("deal_board", params), url.searchParams.get("order"))
       .filter((r) => (args.owner == null || r.owner_id === args.owner) && (!args.only_active || r.is_active));
     const off = Number(url.searchParams.get("offset") ?? 0);
