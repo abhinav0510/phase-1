@@ -30,7 +30,7 @@ export default async function CrmDealsPage({ searchParams }: { searchParams: Pro
   const view = sp.view === "all" || sp.view === "overdue" ? sp.view : "active";
   const { page: data, owners, totals, refreshedAt } = await getCrmDeals({
     ownerId,
-    onlyActive: view === "active",
+    onlyActive: view === "active" || view === "overdue", // overdue means active and late
     onlyOverdue: view === "overdue",
     search: sp.q,
     page,
@@ -157,9 +157,9 @@ export default async function CrmDealsPage({ searchParams }: { searchParams: Pro
                     </TD>
                     <TD>
                       {d.next_due ? (
-                        <span className={d.days_overdue ? "font-medium text-red-600" : "text-navy-600"}>
+                        <span className={d.is_active && d.days_overdue ? "font-medium text-red-600" : "text-navy-600"}>
                           {formatDate(d.next_due)}
-                          {d.days_overdue ? ` · ${d.days_overdue}d late` : ""}
+                          {d.is_active && d.days_overdue ? ` · ${d.days_overdue}d late` : ""}
                         </span>
                       ) : (
                         "—"

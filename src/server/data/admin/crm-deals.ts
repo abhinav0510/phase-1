@@ -20,7 +20,7 @@ export async function getCrmDeals(q: DealBoardQuery): Promise<CrmDeals> {
     dealOwners(db),
     count({}),
     count({ onlyActive: true }),
-    count({ onlyOverdue: true }),
+    count({ onlyActive: true, onlyOverdue: true }),
     lastRefresh(db),
   ]);
   return { page, owners, totals: { all, active, overdue }, refreshedAt };
