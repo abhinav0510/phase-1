@@ -167,8 +167,11 @@ begin
     desk                 = coalesce(s.desk, upper(migration.cell(i.cells, 'desk'))),
     raise_inr_cr         = coalesce(s.raise_inr_cr, migration.to_cr(migration.cell(i.cells, 'raise_inr_cr'))),
     recommended_raise_cr = coalesce(s.recommended_raise_cr, migration.to_cr(migration.cell(i.cells, 'recommended_raise_cr'))),
-    send_day             = coalesce(s.send_day, case when migration.cell(i.cells, 'send_day') ~ '^[1-5]$'
-                                                     then migration.cell(i.cells, 'send_day')::smallint end),
+    -- The sheet writes Mon..Fri (a digit 1-5 is accepted too).
+    send_day             = coalesce(s.send_day, case
+                             when migration.cell(i.cells, 'send_day') ~ '^[1-5]$' then migration.cell(i.cells, 'send_day')::smallint
+                             else nullif(array_position(array['mon','tue','wed','thu','fri'],
+                                                        left(lower(migration.cell(i.cells, 'send_day')), 3)), 0)::smallint end),
     lifecycle_status     = coalesce(s.lifecycle_status,
                              case migration.yes(migration.cell(i.cells, 'active'))
                                when true then 'active' when false then 'paused' end),
@@ -220,7 +223,7 @@ begin
 
   update investors v set
     cold     = v.cold or coalesce(migration.yes(migration.cell(i.cells, 'cold')), false),
-    why_line = coalesce(v.why_line, migration.cell(i.cells, 'why_line'))
+    why_line = coalesce(migration.cell(i.cells, 'why_line'), v.why_line)   -- WF1 rewrites it; the newest text wins
     from i_in i where i.iid = v.id;
 
   -- One contact per address. Names pair up with addresses when the counts match.

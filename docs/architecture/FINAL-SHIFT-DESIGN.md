@@ -88,11 +88,21 @@ so instead **the tabs themselves move into the database** (migration 0010):
   Only the service role can call it.
 - In n8n only the sheet steps change (HTTP calls to the service instead of Google). The matching,
   sending and follow-up logic stays exactly as it is, which is what makes the 3-day shadow run meaningful.
-- The CRM tables (deals, startups, investors, …) are refreshed from this copy with the same loader as
-  today's nightly refresh (`sheet_take_snapshot()` then `migration.run_load`), every few minutes after
-  the shift. This replaces SYNC-PIPELINE, SYNC-BOOK, SYNC-CONTACTS, SYNC-DECKS and SYNC-MATCH-PROFILE.
-- CRM edits and settings are written into the copy in the sheet's own format (for example the pause
-  into the GLOBAL_PAUSE row, a deal's next action into its PIPELINE row), and into the CRM table at once.
+- The CRM tables are refreshed from the copy in two ways, so no copying rule is rewritten:
+  the five SYNC-* workflows (startups, investors, pipeline_deals, founder contacts, decks, match
+  profiles) only change their read step, from Google to `sheet_batch_get`, exactly like WF1 and WF2;
+  and `db/loader/refresh-from-copy.sh` runs every 15 minutes (app_config `copy_refresh`, off until the
+  shift): it snapshots the copy (`sheet_take_snapshot`), runs the nightly loader on it (deals, emails,
+  events, theses, templates, CONFIG → app_config), records `automation_runs` 'copy-refresh', stops if
+  PIPELINE shrank, and keeps a day of copy snapshots (`sheet_prune_snapshots`). It shares the nightly
+  lock. Founders Info therefore moves into the copy too.
+- CRM edits and settings are written into the copy in the sheet's own format by triggers (0011), and
+  into the CRM table at once: GLOBAL_PAUSE Yes/blank, caps as plain numbers, lists comma-separated,
+  follow-up gaps as FU1/FU2/FU3 day steps, STARTUPS active Yes/No and pause_reason, owner as the sheet
+  spells it, INVESTORS do_not_contact/contact_person, INVESTOR_CRITERIA status (left as written when it
+  already means the same), PIPELINE next_action, ISO next_due, notes, pause Yes/blank. Fields with no
+  sheet column (bucket, notes on startups/investors, a deal's pause reason) stay in the database. An
+  edit whose row is missing from a loaded copy is refused.
 - Rollback: the copy has the sheet's exact shape, so it can be written back to Google Sheets in one step.
 - The onboarding tabs (ONBOARDING, BOUNCES) and the two outside spreadsheets WF1 reads stay on Google
   for now; WF2 reads those two tabs from Google and the rest from the database.
