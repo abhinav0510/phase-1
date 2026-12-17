@@ -20,6 +20,7 @@ export interface DealRecord {
   pause_reason: string | null;
   notes: string | null;
   updated_at: string;
+  version?: number;
 }
 
 export interface DealContact {
@@ -100,7 +101,7 @@ export async function dealDetail(db: SupabaseClient, dealCode: string): Promise<
 
   const [recordRes, contactsRes, messagesRes, eventsRes, meetingsRes] = await Promise.all([
     db.from("deals")
-      .select("match_type,channel,current_stage,response_kind,response_text,pass_reason,committed_cr,pause_reason,notes,updated_at")
+      .select("match_type,channel,current_stage,response_kind,response_text,pass_reason,committed_cr,pause_reason,notes,updated_at,version")
       .eq("id", board.deal_id).single(),
     db.from("investor_contacts")
       .select("name,email,cc_emails,linkedin_url,is_primary,status")

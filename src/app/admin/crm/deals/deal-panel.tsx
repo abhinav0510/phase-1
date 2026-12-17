@@ -2,11 +2,12 @@ import { Badge } from "@/client/components/ui/badge";
 import { CrmDrawer } from "@/client/components/admin/crm/drawer";
 import { DEAL_STATUS_TONE, Facts, Section, ist } from "@/client/components/admin/crm/ui";
 import type { CrmDeal } from "@/server/data/admin";
+import { RecordEdit } from "../record-edit";
 import { formatDate } from "@/shared/lib/utils";
 import { MESSAGE_STATUS_LABEL, eventDateUnknown, eventLabel, eventSummary, stepLabel } from "@/shared/lib/deal-timeline";
 
 /** The deal panel that slides in on the Deals tab: the essentials, with a link to the full page. */
-export function DealPanel({ deal, closeHref }: { deal: CrmDeal; closeHref: string }) {
+export function DealPanel({ deal, closeHref, authId }: { deal: CrmDeal; closeHref: string; authId: string }) {
   const { board: b, record: r, messages, events } = deal;
   const recent = [...events].reverse().slice(0, 8);
   return (
@@ -105,6 +106,14 @@ export function DealPanel({ deal, closeHref }: { deal: CrmDeal; closeHref: strin
           Investor
         </a>
       </div>
+      <RecordEdit
+        kind="deal"
+        authId={authId}
+        id={b.deal_id}
+        code={b.deal_code}
+        version={r.version ?? 1}
+        current={{ next_action: b.next_action, next_due: b.next_due, notes: r.notes, is_paused: !!b.is_paused, pause_reason: r.pause_reason }}
+      />
     </CrmDrawer>
   );
 }

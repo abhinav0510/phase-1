@@ -92,6 +92,8 @@ export interface CrmStartupDetail {
     mandate_closed_on: string | null;
     notes: string | null;
     updated_at: string | null;
+    version?: number;
+    owner_id?: number | null;
   };
   contacts: { founder_name: string | null; email: string | null; phone: string | null; location: string | null; is_primary: boolean | null }[];
   profile: {
@@ -113,7 +115,7 @@ export async function crmStartup(db: SupabaseClient, id: number): Promise<CrmSta
   if (!Number.isInteger(id) || id <= 0) return null;
   const s = await db
     .from("startups")
-    .select(`${STARTUP_LIST},subsector,raise_inr_cr,runway_months,mandate_signed_on,mandate_closed_on,notes,updated_at`)
+    .select(`${STARTUP_LIST},subsector,raise_inr_cr,runway_months,mandate_signed_on,mandate_closed_on,notes,updated_at,version,owner_id`)
     .eq("id", id)
     .maybeSingle();
   if (s.error) throw fail("the startup", s.error);
@@ -213,6 +215,7 @@ export interface CrmInvestorDetail {
     contacted_by: string | null;
     why_line: string | null;
     notes: string | null;
+    version?: number;
   };
   criteria: {
     status: string | null;
@@ -242,7 +245,7 @@ export async function crmInvestor(db: SupabaseClient, id: number): Promise<CrmIn
   if (!Number.isInteger(id) || id <= 0) return null;
   const v = await db
     .from("investors")
-    .select(`${INVESTOR_LIST},email,linkedin_url,cheque_min_cr,cheque_max_cr,suppressed_reason,thesis_call_on,contacted_by,why_line,notes`)
+    .select(`${INVESTOR_LIST},email,linkedin_url,cheque_min_cr,cheque_max_cr,suppressed_reason,thesis_call_on,contacted_by,why_line,notes,version`)
     .eq("id", id)
     .maybeSingle();
   if (v.error) throw fail("the investor", v.error);

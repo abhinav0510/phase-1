@@ -7,6 +7,7 @@ import { requireAdmin } from "@/server/auth/session";
 import { getCrmStartup, getCrmStartups } from "@/server/data/admin";
 import { formatDate } from "@/shared/lib/utils";
 import { DealList, Numbers } from "../deal-list";
+import { RecordEdit } from "../record-edit";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ const BUCKETS = ["HOT10", "A", "C", "UNASSIGNED"];
 
 /** CRM Startups (sheet: STARTUPS + STARTUP_PROFILE + Founders Info), read-only. */
 export default async function CrmStartupsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await requireAdmin();
+  const session = await requireAdmin();
   const sp = await searchParams;
   const view = sp.view === "paused" || sp.view === "all" ? sp.view : "active";
   const page = Math.max(1, Number(sp.page ?? "1") || 1);
@@ -109,7 +110,7 @@ export default async function CrmStartupsPage({ searchParams }: { searchParams: 
         <Pager page={page} totalPages={totalPages} href={(p) => href({ page: String(p), open: undefined })} />
       </Card>
 
-      {open ? <StartupPanel d={open} closeHref={href({ open: undefined })} /> : null}
+      {open ? <StartupPanel d={open} closeHref={href({ open: undefined })} authId={session.authId} /> : null}
     </div>
   );
 }
@@ -125,7 +126,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function StartupPanel({ d, closeHref }: { d: NonNullable<Awaited<ReturnType<typeof getCrmStartup>>>; closeHref: string }) {
+function StartupPanel({ d, closeHref, authId }: { d: NonNullable<Awaited<ReturnType<typeof getCrmStartup>>>; closeHref: string; authId: string }) {
   const s = d.startup;
   const p = d.profile;
   const n = d.summary;
@@ -214,6 +215,13 @@ function StartupPanel({ d, closeHref }: { d: NonNullable<Awaited<ReturnType<type
       <Section title="Deals" sheet="PIPELINE">
         <DealList deals={d.deals} other="investor" />
       </Section>
+      <RecordEdit
+        kind="startup"
+        authId={authId}
+        id={s.id}
+        version={s.version ?? 1}
+        current={{ lifecycle_status: s.lifecycle_status, pause_reason: s.pause_reason, bucket: s.bucket, owner_id: s.owner_id ?? null, notes: s.notes }}
+      />
       <div className="pt-1">
         {/* A plain link: Next.js's client navigation can drop a click into a detail page (see Profiles). */}
         <a href={`/admin/startups/${s.id}`} className="rounded-lg border border-navy-200 px-3 py-2 text-sm text-navy-700 hover:bg-navy-50">
