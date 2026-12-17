@@ -102,6 +102,8 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/v1_shared_numbers_checks.sql
       - name: CRM edit checks
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/crm_edit_checks.sql
+      - name: Sheet copy checks
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/sheet_copy_checks.sql
       - name: Sheet loader rules load
         run: psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -f db/loader/transform.sql
       - name: Sheet loader re-run keeps changed replies

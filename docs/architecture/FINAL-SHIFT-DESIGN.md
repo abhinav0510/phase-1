@@ -70,27 +70,35 @@ Each function:
 3. Checks the version: if someone else saved first, it stops with "changed by X at T, reload".
 4. Writes one row and records it in `audit_log`.
 
-## 4. WF1 and WF2 on the database (with the fewest code changes)
+## 4. WF1 and WF2 on the database: the sheet moves into the database (decided 18 Dec 2026)
 
-WF1 and WF2 are large Code-node workflows built around sheet rows. To keep the rewiring small and the
-risk low, the database gives them the **same shapes they read from the sheet today**:
+WF1 and WF2 depend on the sheet's exact shape: WF1 writes single cells by address (`PIPELINE!AB4312`),
+appends after the last row and fixes ids in column A; both match exact text (`Yes`, `Initial`,
+`HOLD - …`, ISO dates, bare numbers) and stop if PIPELINE has fewer than 5,000 rows or a required column
+is missing. Rebuilding those rows from the CRM tables would risk a wrong email on every small mismatch,
+so instead **the tabs themselves move into the database** (migration 0010):
 
-- `n8n_read_tabs(tabs[])` returns, for each tab, the header row and rows with the same column names
-  as the sheet (PIPELINE, STARTUPS, INVESTORS, INVESTOR_CRITERIA, STARTUP_PROFILE, TEMPLATES, and
-  CONFIG built from `app_config`). One HTTP node replaces each Sheets batchGet node.
-- Write functions take the same column names the workflows write today:
-  `n8n_pipeline_update(rows)` (keyed by deal_id), `n8n_pipeline_append(rows)`,
-  `n8n_investors_update(rows)`, `n8n_criteria_update(rows)`, `n8n_log_error(...)`, `n8n_log_run(...)`.
-  Each one is all or nothing, ignores repeats (the same call twice records once), and refuses while
-  the pause is on, where the step must stop.
-- A dedicated database role for n8n can call only these functions (plan Phase 4), not read or write
-  tables directly.
+- `sheet.tabs` / `sheet.rows`: PIPELINE, STARTUPS, STARTUP_PROFILE, INVESTORS, INVESTOR_CRITERIA,
+  TEMPLATES, CONFIG and the logs, with the same headers in the same order, the same row numbers and the
+  same text (plus the underlying values, for unformatted reads). Every write is kept in `sheet.changes`.
+- A Sheets-like service answers n8n as the Google Sheets API does:
+  `sheet_batch_get(ranges)` (values:batchGet), `sheet_batch_update(data)` (values:batchUpdate, RAW),
+  `sheet_append(range, values)` (values:append, after the last row), `sheet_update_rows(tab, key, rows)`
+  (n8n's "update matched on a column", unknown columns refused) and `sheet_append_rows(tab, rows)` (logs).
+  Only the service role can call it.
+- In n8n only the sheet steps change (HTTP calls to the service instead of Google). The matching,
+  sending and follow-up logic stays exactly as it is, which is what makes the 3-day shadow run meaningful.
+- The CRM tables (deals, startups, investors, …) are refreshed from this copy with the same loader as
+  today's nightly refresh (`sheet_take_snapshot()` then `migration.run_load`), every few minutes after
+  the shift. This replaces SYNC-PIPELINE, SYNC-BOOK, SYNC-CONTACTS, SYNC-DECKS and SYNC-MATCH-PROFILE.
+- CRM edits and settings are written into the copy in the sheet's own format (for example the pause
+  into the GLOBAL_PAUSE row, a deal's next action into its PIPELINE row), and into the CRM table at once.
+- Rollback: the copy has the sheet's exact shape, so it can be written back to Google Sheets in one step.
+- The onboarding tabs (ONBOARDING, BOUNCES) and the two outside spreadsheets WF1 reads stay on Google
+  for now; WF2 reads those two tabs from Google and the rest from the database.
 
-The matching, sending and follow-up logic in the Code nodes stays as it is. That is what makes a
-3-day shadow run meaningful: the same logic on the same data must make the same decisions.
-
-The pause then stops everything: WF2, all WF1 branches, and the reply agent (its tools check
-`global_pause` before any write or send).
+The pause then stops everything: WF2 and WF1 read GLOBAL_PAUSE from the copy as today, and the reply
+agent and WF1's opener and thesis steps get the same check.
 
 ## 5. Other workflows on the shift day
 
