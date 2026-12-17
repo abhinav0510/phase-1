@@ -226,6 +226,25 @@ function rest(req, url, body, res) {
   const prefer = req.headers.prefer ?? "";
   const accept = req.headers.accept ?? "";
 
+  // Database functions the app calls with .rpc(). Only deal_board (the CRM board) for now: its rows
+  // live in db.deal_board and take the usual filters, paging and count.
+  if (table === "rpc") {
+    const fn = decodeURIComponent(url.pathname.split("/")[4] ?? "");
+    if (fn !== "deal_board") return send(res, 404, { code: "PGRST202", message: `Could not find the function public.${fn}` });
+    const args = body && !Array.isArray(body) ? body : {};
+    const rows = sortRows(filterRows("deal_board", params), url.searchParams.get("order"))
+      .filter((r) => (args.owner == null || r.owner_id === args.owner) && (!args.only_active || r.is_active));
+    const off = Number(url.searchParams.get("offset") ?? 0);
+    const lim = url.searchParams.get("limit");
+    const page = lim === null ? rows.slice(off) : rows.slice(off, off + Number(lim));
+    const headers = prefer.includes("count=exact") ? { "content-range": `${page.length ? `${off}-${off + page.length - 1}` : "*"}/${rows.length}` } : {};
+    if (accept.includes("vnd.pgrst.object")) {
+      if (page.length !== 1) return send(res, 406, { code: "PGRST116", message: `JSON object requested, ${page.length} rows returned`, details: "", hint: null });
+      return send(res, 200, page[0], headers);
+    }
+    return send(res, 200, page.map((r) => project(r, "deal_board", select)), headers);
+  }
+
   if (!(table in db)) {
     return send(res, 404, { code: "PGRST205", message: `Could not find the table 'public.${table}' in the schema cache` });
   }

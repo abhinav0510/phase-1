@@ -138,8 +138,18 @@ export default async function CrmDealsPage({ searchParams }: { searchParams: Pro
               <TBody>
                 {data.rows.map((d) => (
                   <TR key={d.deal_id}>
-                    <TD className="font-mono text-xs text-navy-500">{d.deal_code}</TD>
-                    <TD className="font-medium text-navy-800">{d.startup_name}</TD>
+                    <TD className="font-mono text-xs">
+                      {/* Plain links into the deal page: Next.js's client navigation can drop a click
+                          into a detail page when a background prefetch was cancelled (as on Profiles). */}
+                      <a href={`/admin/crm/deals/${d.deal_code}`} className="text-navy-600 underline-offset-2 hover:underline">
+                        {d.deal_code}
+                      </a>
+                    </TD>
+                    <TD className="font-medium text-navy-800">
+                      <a href={`/admin/crm/deals/${d.deal_code}`} className="hover:underline">
+                        {d.startup_name}
+                      </a>
+                    </TD>
                     <TD>{d.investor_name}</TD>
                     <TD className="text-navy-500">{d.owner_name ?? "—"}</TD>
                     <TD>
