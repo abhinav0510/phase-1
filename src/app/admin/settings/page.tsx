@@ -32,13 +32,13 @@ export default async function AdminSettings() {
         </CardBody>
       </Card>
       <Card>
-        <CardHeader title="CRM preview (read-only)" />
+        <CardHeader title="CRM (read-only)" />
         <CardBody className="space-y-2 text-sm text-navy-600">
           <p>
-            Every deal from the database, with owner, status, next action and what is overdue. Read-only, and as of
-            the last refresh from the sheet.{" "}
-            <Link href="/admin/crm/deals" className="font-medium text-ocean-600 hover:underline">
-              Open Deals
+            Deals, startups, investors, follow-ups and settings from the database, laid out like the Pilot sheet tabs.
+            Read-only, and as of the last refresh from the sheet. Also in the left menu.{" "}
+            <Link href="/admin/crm" className="font-medium text-ocean-600 hover:underline">
+              Open the CRM
             </Link>
           </p>
         </CardBody>

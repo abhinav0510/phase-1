@@ -41,3 +41,16 @@ export {
 } from "./portal";
 export { type FounderNumbersRow, type FounderNumbersCheck, getFounderNumbersCheck } from "./founder-numbers";
 export { type CrmDeals, getCrmDeals } from "./crm-deals";
+export { type CrmDeal, getCrmDeal } from "./crm-deal";
+export {
+  getCrmDocRequests,
+  getCrmFollowups,
+  getCrmFrame,
+  getCrmInvestor,
+  getCrmInvestors,
+  getCrmOverview,
+  getCrmSearch,
+  getCrmSettings,
+  getCrmStartup,
+  getCrmStartups,
+} from "./crm";

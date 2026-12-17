@@ -51,6 +51,7 @@ function startup(id, name, extra = {}) {
     runway_months: null, score: null, scored_at: null, rule_tier: null, mandate_signed_on: "2026-01-15", mandate_closed_on: null,
     notes: null, created_at: NOW, updated_at: NOW, ask_currency: "INR", ask_amount: 5, ask_as_written: "INR 5 Cr", ask_source: "demo call",
     ask_updated_on: "2026-09-04", allocation_left_amount: null, allocation_left_as_written: null, allocation_source: null, allocation_updated_on: null,
+    lifecycle_status: "active", pause_reason: null, raise_inr_cr: 5,
     ...extra,
   };
 }
@@ -72,6 +73,15 @@ function meeting(id, startupId, title, at, extra = {}) {
     id, startup_id: startupId, investor_id: null, scheduled_at: at, held: null, is_second: false, source: "email", from_matcher: false,
     fireflies_id: null, meet_link: null, notes: title, created_at: NOW, startup_name: null, investor_name: null, in_book: true,
     ...extra,
+  };
+}
+
+function crmBoard(dealId, code, startupId, startupName, investorId, investorName, ownerId, ownerName, status, extra = {}) {
+  return {
+    deal_id: dealId, deal_code: code, startup_id: startupId, startup_name: startupName, investor_id: investorId, investor_name: investorName,
+    owner_id: ownerId, owner_name: ownerName, status, is_active: false, is_paused: false, first_shared_at: null, last_contact_at: null,
+    days_since_contact: null, next_action: null, next_due: null, days_overdue: 0, next_message_step: null, next_message_on: null,
+    replied: false, version: 1, ...extra,
   };
 }
 
@@ -202,7 +212,7 @@ function buildBaseSeed() {
       allocation_left_as_written: "INR 2 Cr", score: 80, rule_tier: "A",
     }),
     startup(STARTUP.beta, "Demo Beta Labs", { sector: "HealthTech", notes: BETA_SECRET, revenue_note: BETA_SECRET, status: "blocked", ask_as_written: "INR 99 Cr" }),
-    startup(STARTUP.gamma, "Demo Gamma Robotics", { sector: "DeepTech" }),
+    startup(STARTUP.gamma, "Demo Gamma Robotics", { sector: "DeepTech", lifecycle_status: "paused", pause_reason: "Founder asked to wait for the new deck", bucket: "C" }),
     startup(STARTUP.delta, "Demo Delta Retail", { sector: "D2C" }),
     startup(STARTUP.epsilon, "Demo Epsilon Fintech", { sector: "FinTech", stage: "Series A" }),
     startup(STARTUP.zeta, "Demo Zeta Mobility", {
@@ -273,6 +283,11 @@ function buildBaseSeed() {
         { id: 2, startup_id: STARTUP.alpha, investor_id: INVESTOR.passed, sent_at: iso(-5), reply_kind: "pass", subject: "Re: Demo Alpha", reply_gist: "Too early for our fund right now" },
         { id: 3, startup_id: STARTUP.alpha, investor_id: INVESTOR.queued, sent_at: iso(-1), reply_kind: null, subject: "Outbound", reply_gist: null },
         { id: 4, startup_id: STARTUP.beta, investor_id: INVESTOR.betaOnly, sent_at: iso(-2), reply_kind: "pass", subject: "Re: Beta", reply_gist: BETA_SECRET },
+        // The CRM deal page's thread for D90001 (no startup or investor on purpose, see deal_board).
+        { id: 90001, startup_id: null, investor_id: null, thread_id: "demo-thread-9001", sent_at: iso(-12), mailbox: "demo-sender@sidanaventures.com", from_email: "demo-sender@sidanaventures.com",
+          reply_kind: null, subject: "Demo Alpha Foods | Packaged food", snippet: "Hi, sharing a deal that fits Demo Capital&#39;s thesis.", reply_gist: null },
+        { id: 90002, startup_id: null, investor_id: null, thread_id: "demo-thread-9001", sent_at: iso(-3), mailbox: "demo-sender@sidanaventures.com", from_email: "partner@demo-capital.test",
+          reply_kind: "interested", subject: "Re: Demo Alpha Foods | Packaged food", snippet: "Interesting. Can you share the data room?", reply_gist: "Wants the data room" },
       ],
       meetings: [
         // Upcoming, with a join link.
@@ -327,6 +342,74 @@ function buildBaseSeed() {
         // startup page; the founder sees only "1 more lined up", never the names.
         pipe(13, "Demo Alpha Foods", "Queue Fund Alpha - Partner Q", "No", "", { next_action: "Initial" }),
         pipe(14, "Demo Alpha Foods", "Paused Fund Internal", "No", "", { next_action: "DROPPED - not per strategy" }),
+      ],
+      // v1 CRM (Phase 3): the team-only Deals board and deal page. deal_board holds what the
+      // database function returns; the mock's rpc handler filters it. Mail rows carry no startup or
+      // investor, so no founder or investor page ever counts them.
+      team_members: [
+        { id: 1, display_name: "Aditya" },
+        { id: 2, display_name: "Shradha" },
+      ],
+      deal_board: [
+        crmBoard(9001, "D90001", STARTUP.alpha, "Demo Alpha Foods", INVESTOR.capital, "Demo Capital", 1, "Aditya", "interested",
+          { is_active: true, replied: true, days_since_contact: 3, next_action: "Send the data room link", next_due: date(-2), days_overdue: 2, first_shared_at: iso(-12), last_contact_at: iso(-3) }),
+        crmBoard(9002, "D90002", STARTUP.alpha, "Demo Alpha Foods", INVESTOR.passed, "Passed Partners", 1, "Aditya", "passed",
+          { is_active: false, replied: true, days_since_contact: 40, next_due: date(-30), days_overdue: 30, first_shared_at: iso(-45), last_contact_at: iso(-40) }),
+        crmBoard(9003, "D90003", STARTUP.beta, "Demo Beta Labs", INVESTOR.queued, "Queue Ventures", 2, "Shradha", "active",
+          { is_active: true, days_since_contact: 1, next_action: "Follow-up 1", next_due: date(2), first_shared_at: iso(-1), last_contact_at: iso(-1), next_message_step: "fu1", next_message_on: date(2) }),
+      ],
+      deals: [
+        { id: 9001, deal_code: "D90001", startup_id: STARTUP.alpha, investor_id: INVESTOR.capital, match_type: "Exact match", channel: "email", current_stage: "BRIEFED",
+          response_kind: "interested", response_text: "Wants the data room", pass_reason: null, committed_cr: null, is_paused: false, pause_reason: null,
+          notes: "Partner call went well.", updated_at: iso(-1) },
+        { id: 9002, deal_code: "D90002", startup_id: STARTUP.alpha, investor_id: INVESTOR.passed, match_type: "Exact match", channel: "email", current_stage: null,
+          response_kind: "pass", response_text: null, pass_reason: "Too early for the fund", committed_cr: null, is_paused: false, pause_reason: null, notes: null, updated_at: iso(-40) },
+        { id: 9003, deal_code: "D90003", startup_id: STARTUP.beta, investor_id: INVESTOR.queued, match_type: "Exact match", channel: "email", current_stage: null,
+          response_kind: null, response_text: null, pass_reason: null, committed_cr: null, is_paused: false, pause_reason: null, notes: null, updated_at: iso(-1) },
+      ],
+      investor_contacts: [
+        { id: 1, investor_id: INVESTOR.capital, name: "Crm Contact", email: "crm.contact@demo-capital.test", cc_emails: [], linkedin_url: null, is_primary: true, status: "active" },
+      ],
+      deal_messages: [
+        { id: 1, deal_id: 9001, step: "initial", status: "sent", scheduled_for: null, sent_at: iso(-12), thread_id: "demo-thread-9001", hold_reason: null, error: null },
+        { id: 2, deal_id: 9001, step: "fu1", status: "sent", scheduled_for: null, sent_at: iso(-8), thread_id: "demo-thread-9001", hold_reason: null, error: null },
+        { id: 3, deal_id: 9003, step: "initial", status: "sent", scheduled_for: null, sent_at: iso(-1), thread_id: null, hold_reason: null, error: null },
+        { id: 4, deal_id: 9003, step: "fu1", status: "queued", scheduled_for: date(2), sent_at: null, thread_id: null, hold_reason: null, error: null },
+      ],
+      deal_events: [
+        { id: 1, deal_id: 9001, at: iso(-12), kind: "shared", actor: "sheet-loader", payload: { step: "initial", source: "sheet" } },
+        { id: 2, deal_id: 9001, at: iso(-8), kind: "followup_sent", actor: "sheet-loader", payload: { step: "fu1", source: "sheet" } },
+        { id: 3, deal_id: 9001, at: iso(-3), kind: "reply", actor: "sheet-loader", payload: { text: "Wants the data room", reply_kind: "interested", source: "sheet" } },
+        { id: 4, deal_id: 9001, at: iso(-30), kind: "note", actor: "sheet-loader", payload: { legacy: { merged_into: "D90001" }, source: "sheet", date_unknown: true } },
+        { id: 5, deal_id: 9002, at: iso(-40), kind: "passed", actor: "sheet-loader", payload: { pass_reason: "Too early for the fund", source: "sheet" } },
+      ],
+      // The rest of the read-only CRM: criteria, CONFIG, TEMPLATES, DEAL_OPS and the shared daily
+      // report (one row per owner per IST day; the mock's rpc handler picks the day asked for).
+      investor_criteria: [
+        { investor_id: INVESTOR.capital, status: "ACTIVE", sector_mode: "LIST", sectors_in: ["FNB_PACKAGED_FOOD", "SAAS_ENTERPRISE"], sectors_excluded: ["CRYPTO"],
+          models_in: ["B2B_SAAS"], models_excluded: [], stage_min: "SEED", stage_max: "PRE_SERIES_A", cheque_min_cr: 2, cheque_max_cr: 10, arr_min_cr: 1,
+          revenue_required: true, women_only: false, geography_scope: "India", thesis_summary: "Backs packaged food and SaaS with early revenue.", confidence: "HIGH", review_reason: null },
+      ],
+      app_config: [
+        { key: "global_pause", value: false, description: null, updated_at: iso(-1) },
+        { key: "daily_new_sends_per_mailbox", value: 25, description: null, updated_at: iso(-1) },
+        { key: "send_window", value: { tz: "Asia/Kolkata", start: "09:30", end: "18:30", days: [1, 2, 3, 4, 5] }, description: null, updated_at: iso(-1) },
+        { key: "followup_gaps_days", value: [2, 6, 10], description: null, updated_at: iso(-1) },
+      ],
+      email_templates: [
+        { key: "initial", subject: "{{startup}} | {{one_liner}}", version: 3, updated_at: iso(-20) },
+        { key: "fu1", subject: "Re: {{startup}} | {{one_liner}}", version: 1, updated_at: iso(-20) },
+      ],
+      workflow_controls: [],
+      followups: [],
+      doc_requests: [
+        { id: 1, deal_id: 9001, startup_id: STARTUP.alpha, investor_id: INVESTOR.capital, kind: "data_room", item: "Data room access", asked_on: date(-3),
+          status: "chasing", chases: 1, sent_on: null, notes: null },
+      ],
+      daily_report: [
+        { on_day: istDay(0), owner_id: 1, owner_name: "Aditya", first_emails: 3, followups: 2, replies: 1, passes: 0, meetings_booked: 0, meetings_held: 0 },
+        { on_day: istDay(0), owner_id: 2, owner_name: "Shradha", first_emails: 1, followups: 0, replies: 0, passes: 0, meetings_booked: 0, meetings_held: 0 },
+        { on_day: istDay(-1), owner_id: 2, owner_name: "Shradha", first_emails: 2, followups: 1, replies: 1, passes: 1, meetings_booked: 1, meetings_held: 0 },
       ],
       pipeline_sync_runs: [
         { id: 1, started_at: new Date(Date.now() - 5 * 60000).toISOString(), finished_at: new Date(Date.now() - 4 * 60000).toISOString(), rows_read: 10, rows_written: 10, rows_removed: 0, ok: true, error: null },

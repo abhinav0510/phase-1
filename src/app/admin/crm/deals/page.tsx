@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { Card, CardBody } from "@/client/components/admin/ui/card";
 import { Table, THead, TH, TBody, TR, TD, EmptyState } from "@/client/components/admin/ui/table";
 import { Badge } from "@/client/components/ui/badge";
 import { requireAdmin } from "@/server/auth/session";
-import { getCrmDeals } from "@/server/data/admin";
+import { getCrmDeal, getCrmDeals } from "@/server/data/admin";
+import { DealPanel } from "./deal-panel";
 import { formatDate } from "@/shared/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +28,7 @@ export default async function CrmDealsPage({ searchParams }: { searchParams: Pro
   const page = Math.max(1, Number(sp.page ?? "1") || 1);
   const ownerId = sp.owner ? Number(sp.owner) || undefined : undefined;
   const view = sp.view === "all" || sp.view === "overdue" ? sp.view : "active";
-  const { page: data, owners, totals, refreshedAt } = await getCrmDeals({
+  const { page: data, owners, totals } = await getCrmDeals({
     ownerId,
     onlyActive: view === "active" || view === "overdue", // overdue means active and late
     onlyOverdue: view === "overdue",
@@ -36,6 +36,7 @@ export default async function CrmDealsPage({ searchParams }: { searchParams: Pro
     page,
     pageSize: PAGE_SIZE,
   });
+  const openDeal = sp.open ? await getCrmDeal(sp.open) : null;
   const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
   const href = (changes: Record<string, string | undefined>) => {
     const u = new URLSearchParams();
@@ -47,14 +48,7 @@ export default async function CrmDealsPage({ searchParams }: { searchParams: Pro
     <div className="space-y-4">
       <Card>
         <CardBody className="space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h1 className="text-lg font-semibold text-navy-900">Deals</h1>
-            <p data-refreshed className="text-xs text-navy-500">
-              {refreshedAt
-                ? `Database as of ${new Date(refreshedAt.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })} IST (${refreshedAt.how === "nightly" ? "nightly refresh" : "last reload"}). The Pilot sheet may be newer.`
-                : "Not loaded from the sheet yet."}
-            </p>
-          </div>
+          <h2 className="sr-only">Deals</h2>
           <div className="flex flex-wrap gap-2 text-sm" data-totals>
             {(
               [
@@ -63,13 +57,13 @@ export default async function CrmDealsPage({ searchParams }: { searchParams: Pro
                 ["all", "All deals", totals.all],
               ] as const
             ).map(([key, label, n]) => (
-              <Link
+              <a
                 key={key}
-                href={href({ view: key, page: undefined })}
+                href={href({ view: key, page: undefined, open: undefined })}
                 className={`rounded-lg border px-3 py-1.5 ${view === key ? "border-navy-900 bg-navy-900 text-white" : "border-navy-200 text-navy-700 hover:bg-navy-50"}`}
               >
                 {label} <span className="font-semibold">{n.toLocaleString("en-IN")}</span>
-              </Link>
+              </a>
             ))}
           </div>
           <form className="flex flex-wrap items-end gap-3" action="/admin/crm/deals">
@@ -99,9 +93,9 @@ export default async function CrmDealsPage({ searchParams }: { searchParams: Pro
               </select>
             </div>
             <button className="rounded-lg bg-navy-900 px-4 py-2 text-sm font-medium text-white hover:bg-navy-800">Apply</button>
-            <Link href="/admin/crm/deals" className="rounded-lg border border-navy-200 px-4 py-2 text-sm font-medium text-navy-600 hover:bg-navy-50">
+            <a href={"/admin/crm/deals"} className="rounded-lg border border-navy-200 px-4 py-2 text-sm font-medium text-navy-600 hover:bg-navy-50">
               Reset
-            </Link>
+            </a>
           </form>
         </CardBody>
       </Card>
@@ -138,8 +132,17 @@ export default async function CrmDealsPage({ searchParams }: { searchParams: Pro
               <TBody>
                 {data.rows.map((d) => (
                   <TR key={d.deal_id}>
-                    <TD className="font-mono text-xs text-navy-500">{d.deal_code}</TD>
-                    <TD className="font-medium text-navy-800">{d.startup_name}</TD>
+                    <TD className="font-mono text-xs">
+                      {/* Plain links: Next.js's in-page navigation can hang in the admin area (see Profiles). */}
+                      <a href={href({ open: d.deal_code })} className="text-navy-600 underline-offset-2 hover:underline">
+                        {d.deal_code}
+                      </a>
+                    </TD>
+                    <TD className="font-medium text-navy-800">
+                      <a href={href({ open: d.deal_code })} className="hover:underline">
+                        {d.startup_name}
+                      </a>
+                    </TD>
                     <TD>{d.investor_name}</TD>
                     <TD className="text-navy-500">{d.owner_name ?? "—"}</TD>
                     <TD>
@@ -174,15 +177,16 @@ export default async function CrmDealsPage({ searchParams }: { searchParams: Pro
             </Table>
           )}
           <div className="flex items-center justify-end gap-2 px-5 py-3">
-            <PageLink href={href({ page: String(Math.max(1, page - 1)) })} disabled={page <= 1}>
+            <PageLink href={href({ page: String(Math.max(1, page - 1)), open: undefined })} disabled={page <= 1}>
               Previous
             </PageLink>
-            <PageLink href={href({ page: String(Math.min(totalPages, page + 1)) })} disabled={page >= totalPages}>
+            <PageLink href={href({ page: String(Math.min(totalPages, page + 1)), open: undefined })} disabled={page >= totalPages}>
               Next
             </PageLink>
           </div>
         </CardBody>
       </Card>
+      {openDeal ? <DealPanel deal={openDeal} closeHref={href({ open: undefined })} /> : null}
     </div>
   );
 }
@@ -192,8 +196,8 @@ function PageLink({ href, disabled, children }: { href: string; disabled: boolea
     return <span className="rounded-lg border border-navy-100 px-3 py-1.5 text-sm text-navy-300">{children}</span>;
   }
   return (
-    <Link href={href} className="rounded-lg border border-navy-200 px-3 py-1.5 text-sm text-navy-700 hover:bg-navy-50">
+    <a href={href} className="rounded-lg border border-navy-200 px-3 py-1.5 text-sm text-navy-700 hover:bg-navy-50">
       {children}
-    </Link>
+    </a>
   );
 }

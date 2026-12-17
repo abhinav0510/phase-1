@@ -23,12 +23,14 @@ import {
   MessageSquare,
   Activity,
   Loader2,
+  KanbanSquare,
   type LucideIcon, Send } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import type { NavItem, NavIcon } from "@/client/components/layout/nav";
 import { SignOutButton } from "@/client/components/layout/signout-button";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
+  crm: KanbanSquare,
   dashboard: LayoutDashboard,
   startup: Building2,
   financials: Wallet,
