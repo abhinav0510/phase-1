@@ -347,8 +347,8 @@ function buildBaseSeed() {
       // database function returns; the mock's rpc handler filters it. Mail rows carry no startup or
       // investor, so no founder or investor page ever counts them.
       team_members: [
-        { id: 1, display_name: "Aditya" },
-        { id: 2, display_name: "Shradha" },
+        { id: 1, display_name: "Owner One" },
+        { id: 2, display_name: "Owner Two" },
       ],
       deal_board: [
         crmBoard(9001, "D90001", STARTUP.alpha, "Demo Alpha Foods", INVESTOR.capital, "Demo Capital", 1, "Aditya", "interested",
