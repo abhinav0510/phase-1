@@ -70,6 +70,18 @@ Each function:
 3. Checks the version: if someone else saved first, it stops with "changed by X at T, reload".
 4. Writes one row and records it in `audit_log`.
 
+### Onboarding a new startup (decided 18 Dec 2026)
+
+CRM → Startups → **Add a startup** (needs `startups.onboard` or super admin; switched off with the rest of
+editing until the shift). One form collects company and founder basics, the fundraise, the sharing setup
+(desk, send day, mailbox, deck) and the matching profile (sector codes, business model, stage code).
+`crm_onboard_startup` (0013) creates the startup as **Onboarding** (nothing is shared until the team sets it
+Active), its primary founder contact, deck and matching profile, and, once the copy is loaded, the
+STARTUPS (active No), STARTUP_PROFILE and Founders Info rows in the sheet's text. Names and founder emails
+must be unique. The app then creates the founder login (Login ID = startup id, random 12-character one-time
+password, must change at first sign-in) and shows it once with a "copy message" button. If the login step
+fails, the startup's panel offers **Create founder login**.
+
 ## 4. WF1 and WF2 on the database: the sheet moves into the database (decided 18 Dec 2026)
 
 WF1 and WF2 depend on the sheet's exact shape: WF1 writes single cells by address (`PIPELINE!AB4312`),

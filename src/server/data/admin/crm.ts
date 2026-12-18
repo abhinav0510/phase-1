@@ -111,9 +111,14 @@ export async function getCrmSettingEditor() {
 
 export async function getCrmRecordEdit(table: "startups" | "investors" | "deals", rowId: string, withTeam = false) {
   const db = createAdminClient();
-  const [history, team] = await Promise.all([
+  const [history, team, login] = await Promise.all([
     crmHistory(db, table, rowId).catch(() => []),
     withTeam ? crmTeam(db).catch(() => []) : Promise.resolve([]),
+    table === "startups"
+      ? db.from("app_users").select("id").eq("startup_id", Number(rowId)).eq("role", "founder").limit(1)
+          .then((r) => (r.error ? null : (r.data ?? []).length > 0), () => null)
+      : Promise.resolve(null),
   ]);
-  return { history, team };
+  /** hasLogin: true / false for a startup (null when unknown or not a startup). */
+  return { history, team, hasLogin: login };
 }

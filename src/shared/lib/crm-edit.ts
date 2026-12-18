@@ -107,6 +107,8 @@ export interface CrmEditAccess {
   caps: boolean;
   pause: boolean;
   aboveSafe: boolean;
+  /** startups.onboard: add a new startup and create its founder login. */
+  onboard: boolean;
 }
 
 export interface CrmSettingRow {

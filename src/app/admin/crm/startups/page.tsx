@@ -4,7 +4,7 @@ import { Badge } from "@/client/components/ui/badge";
 import { CrmDrawer } from "@/client/components/admin/crm/drawer";
 import { Chips, Facts, Pager, Section, crore, list, withParams } from "@/client/components/admin/crm/ui";
 import { requireAdmin } from "@/server/auth/session";
-import { getCrmStartup, getCrmStartups } from "@/server/data/admin";
+import { getCrmEditAccess, getCrmStartup, getCrmStartups } from "@/server/data/admin";
 import { formatDate } from "@/shared/lib/utils";
 import { DealList, Numbers } from "../deal-list";
 import { RecordEdit } from "../record-edit";
@@ -19,12 +19,13 @@ const BUCKETS = ["HOT10", "A", "C", "UNASSIGNED"];
 export default async function CrmStartupsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const session = await requireAdmin();
   const sp = await searchParams;
-  const view = sp.view === "paused" || sp.view === "all" ? sp.view : "active";
+  const view = sp.view === "paused" || sp.view === "all" || sp.view === "onboarding" ? sp.view : "active";
   const page = Math.max(1, Number(sp.page ?? "1") || 1);
   const openId = sp.open ? Number(sp.open) : NaN;
-  const [{ page: data, counts, owners }, open] = await Promise.all([
+  const [{ page: data, counts, owners }, open, access] = await Promise.all([
     getCrmStartups({ view, bucket: sp.bucket || undefined, owner: sp.owner || undefined, search: sp.q, page, pageSize: PAGE_SIZE }),
     Number.isInteger(openId) ? getCrmStartup(openId) : Promise.resolve(null),
+    getCrmEditAccess(session.authId),
   ]);
   const href = (changes: Record<string, string | undefined>) => withParams(PATH, sp, changes);
   const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
@@ -34,11 +35,22 @@ export default async function CrmStartupsPage({ searchParams }: { searchParams: 
       <Card>
         <CardBody className="space-y-3">
           <h2 className="sr-only">Startups</h2>
+          {access.on && access.onboard ? (
+            <div className="flex justify-end">
+              {/* A plain link (see the tab links): Next.js client navigation can drop clicks in the CRM. */}
+              <a href="/admin/crm/startups/new" data-add-startup className="rounded-lg bg-navy-800 px-3 py-2 text-sm font-medium text-white hover:bg-navy-700">
+                Add a startup
+              </a>
+            </div>
+          ) : null}
           <Chips
             current={view}
             options={[
               { key: "active", label: "Active", count: counts.active, href: href({ view: "active", page: undefined, open: undefined }) },
               { key: "paused", label: "Paused", count: counts.paused, href: href({ view: "paused", page: undefined, open: undefined }) },
+              ...(counts.onboarding > 0
+                ? [{ key: "onboarding", label: "Onboarding", count: counts.onboarding, href: href({ view: "onboarding", page: undefined, open: undefined }) }]
+                : []),
               { key: "all", label: "All", count: counts.all, href: href({ view: "all", page: undefined, open: undefined }) },
             ]}
           />
@@ -98,7 +110,7 @@ export default async function CrmStartupsPage({ searchParams }: { searchParams: 
               <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
                 <span className="rounded border border-navy-100 px-1.5 py-0.5 text-navy-600">{s.owner_name ?? "No owner"}</span>
                 <span className={`rounded border px-1.5 py-0.5 ${s.lifecycle_status === "paused" ? "border-amber-200 text-amber-700" : "border-emerald-200 text-emerald-700"}`}>
-                  {s.lifecycle_status === "paused" ? "○ Paused" : s.lifecycle_status === "active" ? "● Active" : "Not set"}
+                  {s.lifecycle_status === "paused" ? "○ Paused" : s.lifecycle_status === "active" ? "● Active" : s.lifecycle_status === "onboarding" ? "◌ Onboarding" : "Not set"}
                 </span>
                 {s.status === "blocked" ? <span className="rounded border border-red-200 px-1.5 py-0.5 text-red-700">blocked in portal</span> : null}
               </div>

@@ -228,6 +228,23 @@ function crmEdit(fn, args, res) {
   const audit = (table, rowId, before, after) =>
     (db.audit_log ??= []).push({ id: nextId++, table_name: table, row_id: String(rowId), op: "update", changed_by: `user:${args.uid}`, changed_at: now, old_row: before, new_row: { ...after } });
   const conflict = () => fail(`conflict: changed by someone else at ${new Date().toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" })} IST; reload and try again`);
+  if (fn === "crm_onboard_startup") {
+    const p = args.p ?? {};
+    const key = (n) => String(n ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if ((db.startups ?? []).some((x) => key(x.name) === key(p.name))) return fail(`invalid: a startup called ${p.name} already exists`);
+    if ((db.startup_contacts ?? []).some((c) => c.email === p.founder_email)) {
+      return fail(`invalid: ${p.founder_email} is already a founder email for another startup; founders sign in with it, so it must be unique`);
+    }
+    const owner = (db.team_members ?? []).find((t) => t.id === p.owner_id);
+    const id = nextId++;
+    db.startups.push({
+      id, name: p.name, sector: p.sector, stage: p.stage, bucket: p.desk === "ANGEL" ? "A" : "C", owner_id: p.owner_id, owner_name: owner?.display_name ?? null,
+      status: "live", lifecycle_status: "onboarding", raise_inr_cr: p.raise_cr, ask_as_written: `INR ${p.raise_cr} Cr`, revenue_note: p.revenue,
+      desk: p.desk, pause_reason: null, notes: null, version: 1, created_at: now, updated_at: now,
+    });
+    (db.startup_contacts ??= []).push({ id: nextId++, startup_id: id, email: p.founder_email, founder_name: p.founder_name, phone: p.founder_phone, is_primary: true, source: "crm" });
+    return send(res, 200, { startup_id: id, name: p.name });
+  }
   if (fn === "crm_set_setting") {
     const row = cfg(args.p_key);
     const rule = (db.setting_rules ?? []).find((r) => r.key === args.p_key);
@@ -478,10 +495,23 @@ function auth(req, url, body, res) {
     return send(res, 200, {});
   }
 
+  // Creating a login (CRM onboarding).
+  if (path === "/admin/users" && req.method === "POST") {
+    const email = String(body.email ?? "").toLowerCase();
+    if (users.some((u) => u.email === email)) return send(res, 422, { code: 422, error_code: "email_exists", msg: "A user with this email address has already been registered" });
+    const user = { id: randomUUID(), email, password: body.password, app_metadata: body.app_metadata ?? {}, user_metadata: body.user_metadata ?? {} };
+    users.push(user);
+    return send(res, 200, publicUser(user));
+  }
+
   const adminUser = path.match(/^\/admin\/users\/([^/]+)$/);
   if (adminUser) {
     const user = users.find((u) => u.id === adminUser[1]);
     if (!user) return send(res, 404, { code: 404, msg: "User not found" });
+    if (req.method === "DELETE") {
+      users = users.filter((u) => u !== user);
+      return send(res, 200, {});
+    }
     if (req.method === "PUT") {
       if (body.password) user.password = body.password;
       if (body.app_metadata) user.app_metadata = body.app_metadata;

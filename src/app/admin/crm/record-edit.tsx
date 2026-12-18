@@ -1,6 +1,6 @@
 import { Section } from "@/client/components/admin/crm/ui";
 import { getCrmEditAccess, getCrmRecordEdit } from "@/server/data/admin";
-import { DealEdit, History, InvestorEdit, StartupEdit } from "./edit";
+import { CreateLoginButton, DealEdit, History, InvestorEdit, StartupEdit } from "./edit";
 
 /**
  * The edit box and change history at the foot of a CRM panel. Shows nothing until editing is
@@ -17,7 +17,7 @@ export async function RecordEdit(p: Props) {
   const access = await getCrmEditAccess(p.authId);
   if (!access.on) return null;
   const table = p.kind === "startup" ? "startups" : p.kind === "investor" ? "investors" : "deals";
-  const { history, team } = await getCrmRecordEdit(table, String(p.id), p.kind === "startup");
+  const { history, team, hasLogin } = await getCrmRecordEdit(table, String(p.id), p.kind === "startup");
   const body = (
     <>
       {access.records ? (
@@ -26,6 +26,12 @@ export async function RecordEdit(p: Props) {
           {p.kind === "investor" ? <InvestorEdit id={p.id} version={p.version} current={p.current} /> : null}
           {p.kind === "deal" ? <DealEdit code={p.code} version={p.version} current={p.current} /> : null}
         </div>
+      ) : null}
+      {p.kind === "startup" && hasLogin === false && access.onboard ? (
+        <Section title="Founder login">
+          <p className="mb-2 text-sm text-navy-600">This startup has no founder login yet.</p>
+          <CreateLoginButton startupId={p.id} />
+        </Section>
       ) : null}
       <Section title="Change history">
         <History entries={history} />

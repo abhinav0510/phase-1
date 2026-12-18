@@ -5,6 +5,8 @@ import { z } from "zod";
 import { requireAdmin } from "@/server/auth/session";
 import { createAdminClient } from "@/server/integrations/supabase/admin";
 import { crmEditError, type CrmEditResult } from "@/shared/lib/crm-edit";
+import { createFounderLogin } from "@/server/auth/founder-login";
+import { getCrmEditAccess } from "@/server/data/admin";
 
 /**
  * Saving edits from the CRM. Each action checks the session, then calls one database function with
@@ -93,4 +95,59 @@ export async function saveCrmDeal(raw: unknown): Promise<CrmEditResult> {
   const p = DealSchema.safeParse(raw);
   if (!p.success) return bad(p.error);
   return call("crm_update_deal", { p_code: p.data.code, p_version: p.data.version, p_changes: p.data.changes });
+}
+
+// ---------------------------------------------------------------- Onboarding a new startup
+
+export type OnboardResult =
+  | { ok: true; startupId: number; name: string; founderEmail: string; login: { ok: true; password: string } | { ok: false; error: string } }
+  | { ok: false; error: string };
+
+const req = (label: string, max = 200) => z.string().trim().min(1, `${label} is required.`).max(max, `${label} is too long.`);
+
+const OnboardSchema = z.object({
+  name: req("Startup name", 120),
+  sector: req("Sector"),
+  stage: req("Stage"),
+  owner_id: z.number({ message: "Pick an owner." }).int().positive("Pick an owner."),
+  founder_name: req("Founder name"),
+  founder_email: z.string().trim().toLowerCase().email("Enter the founder's email address."),
+  founder_phone: req("Founder phone", 40),
+  location: z.string().trim().max(120).optional(),
+  raise_cr: z.number({ message: "Enter the raise in INR crore." }).positive("Enter the raise in INR crore.").max(10000),
+  arr_cr: z.number().min(0).max(100000).nullable(),
+  revenue: req("Revenue"),
+  desk: z.enum(["ANGEL", "MIDDLE"], { message: "Pick a desk." }),
+  send_day: z.enum(["Mon", "Tue", "Wed", "Thu", "Fri"], { message: "Pick a send day." }),
+  mailbox: req("Sending mailbox", 120),
+  deck_link: z.string().trim().regex(/^https?:\/\/\S+$/, "The deck link must start with http:// or https://."),
+  sector_codes: z.array(z.string().regex(/^[A-Z0-9_]+$/)).min(1, "Pick at least one sector code.").max(5, "Pick up to 5 sector codes."),
+  business_model: z.string().regex(/^[A-Z0-9_]+$/, "Pick a business model."),
+  stage_code: z.string().regex(/^[A-Z0-9_]+$/, "Pick a stage code."),
+  geography: req("Geography", 120),
+});
+
+/** Create the startup (one database call), then its founder login. The password is returned once, for the screen only. */
+export async function onboardStartup(raw: unknown): Promise<OnboardResult> {
+  const session = await requireAdmin();
+  const p = OnboardSchema.safeParse(raw);
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the form." };
+  const made = await createAdminClient().rpc("crm_onboard_startup", { uid: session.authId, p: p.data });
+  if (made.error) return { ok: false, error: crmEditError(made.error.message).error };
+  const startupId = Number((made.data as { startup_id: number }).startup_id);
+  const login = await createFounderLogin(startupId, p.data.name);
+  revalidatePath("/admin/crm", "layout");
+  return { ok: true, startupId, name: p.data.name, founderEmail: p.data.founder_email, login };
+}
+
+/** For a startup whose login could not be made during onboarding (or never had one). */
+export async function createStartupLogin(startupId: number): Promise<{ ok: true; password: string } | { ok: false; error: string }> {
+  const session = await requireAdmin();
+  if (!Number.isInteger(startupId) || startupId <= 0) return { ok: false, error: "Unknown startup." };
+  const db = createAdminClient();
+  const access = await getCrmEditAccess(session.authId);
+  if (!access.on || !access.onboard) return { ok: false, error: "You need the onboarding permission to create logins." };
+  const s = await db.from("startups").select("name").eq("id", startupId).maybeSingle();
+  if (s.error || !s.data) return { ok: false, error: "Unknown startup." };
+  return createFounderLogin(startupId, (s.data as { name: string }).name);
 }

@@ -165,3 +165,18 @@ function humanise(code: string): string {
   const t = code.toLowerCase().replace(/_/g, " ");
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+
+/** The match engine's business-model codes (STARTUP_PROFILE.business_model), as used in the Pilot sheet. */
+export const BUSINESS_MODEL_CODES: { code: string; label: string }[] = [
+  { code: "B2B_SAAS", label: "B2B SaaS" },
+  { code: "B2B_MARKETPLACE", label: "B2B marketplace" },
+  { code: "B2B_SERVICES_OPERATOR", label: "B2B services / operator" },
+  { code: "B2B2C", label: "B2B2C" },
+  { code: "B2C_APP_PLATFORM", label: "B2C app / platform" },
+  { code: "B2C_MARKETPLACE", label: "B2C marketplace" },
+  { code: "D2C_BRAND", label: "D2C brand" },
+  { code: "HARDWARE_DEVICE", label: "Hardware / device" },
+  { code: "DEEP_IP_RND", label: "Deep IP / R&D" },
+  { code: "INFRA_API_PLATFORM", label: "Infrastructure / API platform" },
+  { code: "SERVICES", label: "Services" },
+];

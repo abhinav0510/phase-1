@@ -2,6 +2,7 @@
 
 import { requireAdmin } from "@/server/auth/session";
 import { createAdminClient } from "@/server/integrations/supabase/admin";
+import { generateTempPassword } from "@/server/auth/temp-password";
 
 type Result = { ok: true; tempPassword: string } | { ok: false; error: string };
 
@@ -29,13 +30,4 @@ export async function resetUserPassword(userId: string): Promise<Result> {
   if (error) return { ok: false, error: error.message };
 
   return { ok: true, tempPassword };
-}
-
-function generateTempPassword(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-  let pw = "";
-  for (let i = 0; i < 12; i++) {
-    pw += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return pw;
 }

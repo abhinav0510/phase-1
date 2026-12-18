@@ -10,7 +10,7 @@ import {
   type CrmHistoryEntry,
   type CrmSettingRow,
 } from "@/shared/lib/crm-edit";
-import { saveCrmDeal, saveCrmInvestor, saveCrmSetting, saveCrmStartup } from "./actions";
+import { createStartupLogin, saveCrmDeal, saveCrmInvestor, saveCrmSetting, saveCrmStartup } from "./actions";
 
 /**
  * The CRM's edit screens (shown only once editing is switched on). Every save goes through a server
@@ -345,5 +345,27 @@ export function DealEdit(props: {
         <textarea className={`${INPUT} min-h-[72px]`} value={f.notes} onChange={(e) => set("notes", e.target.value)} />
       </Row>
     </EditBox>
+  );
+}
+
+/** For a startup with no founder login (e.g. the login step failed during onboarding). Shows the password once. */
+export function CreateLoginButton({ startupId }: { startupId: number }) {
+  const [pending, start] = useTransition();
+  const [result, setResult] = useState<{ ok: true; password: string } | { ok: false; error: string } | null>(null);
+  if (result?.ok) {
+    return (
+      <div className="space-y-1 rounded-lg border border-navy-200 p-3 text-sm" data-new-login>
+        <div>Login ID <span className="font-mono">{startupId}</span> · one-time password <span className="font-mono">{result.password}</span></div>
+        <div className="text-xs text-amber-700">Shown only once. Share it with the founder now; they set their own at first sign-in.</div>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <button type="button" className={BUTTON} disabled={pending} onClick={() => start(async () => setResult(await createStartupLogin(startupId)))}>
+        {pending ? "Creating…" : "Create founder login"}
+      </button>
+      {result && !result.ok ? <p className="text-sm text-red-700">{result.error}</p> : null}
+    </div>
   );
 }
