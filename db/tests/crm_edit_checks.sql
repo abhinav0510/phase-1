@@ -29,7 +29,8 @@ create temp table t_ids as select
   (select id from startups where name = 'Test Startup One') sid,
   (select id from investors where name = 'Test Fund One') iid;
 
--- Expect a call to fail with a message starting with `want`.
+-- Expect a call to fail with a message starting with `want`, and not with a class 40 code: PostgREST
+-- takes those as temporary and repeats the call until the gateway times out.
 create function pg_temp.must_fail(sql text, want text) returns void language plpgsql as $$
 begin
   execute sql;
@@ -38,6 +39,7 @@ exception when others then
   if sqlerrm like 'CHECK FAILED%' or sqlerrm not like want || '%' then
     raise exception 'CHECK FAILED: wanted "%", got "%" from: %', want, sqlerrm, sql;
   end if;
+  if sqlstate like '40%' then raise exception 'CHECK FAILED: code % would be retried, from: %', sqlstate, sql; end if;
 end $$;
 
 create function pg_temp.check(ok boolean, what text) returns void language plpgsql as $$

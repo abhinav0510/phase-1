@@ -650,6 +650,24 @@ begin
   on conflict (key) do update set value = excluded.value, description = excluded.description, updated_at = now()
   where a.value is distinct from excluded.value;
 
+  -- Every other setting the CRM can edit (setting_rules): the CRM must show what WF1 and WF2 read, or
+  -- saving a list there would replace the real one. Lists are split as WF2 splits them. A setting with
+  -- no CONFIG row, or a number that is not a whole number, keeps its value.
+  create temp table cfg_rules on commit drop as
+  select distinct on (r.key) r.key, cfg.sheet_row,
+         case when r.kind = 'list' then
+                (select coalesce(jsonb_agg(btrim(x) order by o), '[]')
+                   from regexp_split_to_table(coalesce(cfg.v, ''), '[,;\n]+') with ordinality u(x, o) where btrim(x) <> '')
+              when cfg.v ~ '^\d{1,9}$' then to_jsonb(cfg.v::int) end as value
+    from setting_rules r join cfg on cfg.k = r.sheet_key
+   where r.kind in ('int', 'list')
+     and r.key not in ('daily_new_sends_per_mailbox', 'investor_lock_days', 'manual_startups')   -- loaded above
+   order by r.key, cfg.sheet_row;
+  update app_config a set value = c.value, updated_at = now()
+    from cfg_rules c where a.key = c.key and c.value is not null and a.value is distinct from c.value;
+  update migration.row_outcomes o set outcome = 'loaded', target = 'app_config'
+    from cfg_rules c where o.snapshot_id = p_snapshot and o.tab = 'CONFIG' and o.sheet_row = c.sheet_row and c.value is not null;
+
   update migration.row_outcomes o set outcome = 'loaded', target = 'app_config'
     from cfg where o.snapshot_id = p_snapshot and o.tab = 'CONFIG' and o.sheet_row = cfg.sheet_row
      and cfg.k ~ '^(GLOBAL_PAUSE|FU[123]_DAYS|DAILY_NEW_SENDS|DAILY_TOTAL_CAP|MAX_FOLLOWUPS|INVESTOR_LOCK_DAYS|SEND_GAP_SECONDS|MANUAL_STARTUPS|ONBOARDING_(DAILY_CAP|CAP_MB\d+))$';

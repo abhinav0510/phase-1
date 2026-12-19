@@ -14,7 +14,7 @@ begin
   insert into staging.raw_rows (snapshot_id, tab, sheet_row, cells, raw, row_hash)
   select p_id, 'PIPELINE', 2, c, c, md5(c::text)
     from (select '{"deal_id": "DTEST-STATUS", "startup": "Test Startup One", "investor": "Test Fund One"}'::jsonb c) x;
-  drop table if exists s_in, i_in, c_in, p_in, p_ok, p_msg, cfg, sp_in, f_in;
+  drop table if exists s_in, i_in, c_in, p_in, p_ok, p_msg, cfg, cfg_rules, sp_in, f_in;
   perform migration.run_load(p_id);
 end $$;
 
