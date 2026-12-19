@@ -285,6 +285,7 @@ test.describe("past deals", () => {
 
 test.describe("passing on a deal", () => {
   test("asks why, learns from it, sets a private trigger, and the founder sees none of it", async ({ page, browser }) => {
+    test.setTimeout(150_000);
     const MOCK = "http://localhost:4329";
     const month = (n: number) => {
       const d = new Date();
@@ -300,8 +301,13 @@ test.describe("passing on a deal", () => {
     });
 
     await asInvestor(page);
-    await page.goto("/investor/shared");
     const delta = page.locator("div").filter({ has: page.getByRole("heading", { name: "Demo Delta Retail" }) }).filter({ hasText: "Awaiting your reply" }).last();
+    // Investor pages cache the startups for at most a minute, and the figures above went straight into the
+    // database. Wait until the page has them (₹12 L a month × 12).
+    await expect(async () => {
+      await page.goto("/investor/shared");
+      await expect(delta).toContainText("₹1.44 Cr", { timeout: 1_000 });
+    }).toPass({ timeout: 90_000, intervals: [2_000] });
     await delta.getByRole("button", { name: "Pass" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("The founder is never told")).toBeVisible();
