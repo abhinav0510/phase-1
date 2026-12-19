@@ -112,7 +112,13 @@ export default async function CrmStartupsPage({ searchParams }: { searchParams: 
                 <span className={`rounded border px-1.5 py-0.5 ${s.lifecycle_status === "paused" ? "border-amber-200 text-amber-700" : "border-emerald-200 text-emerald-700"}`}>
                   {s.lifecycle_status === "paused" ? "○ Paused" : s.lifecycle_status === "active" ? "● Active" : s.lifecycle_status === "onboarding" ? "◌ Onboarding" : "Not set"}
                 </span>
-                {s.status === "blocked" ? <span className="rounded border border-red-200 px-1.5 py-0.5 text-red-700">blocked in portal</span> : null}
+                {s.status === "blocked" ? (
+                  s.lifecycle_status === "onboarding" ? (
+                    <span className="rounded border border-navy-100 px-1.5 py-0.5 text-navy-600">portal not open yet</span>
+                  ) : (
+                    <span className="rounded border border-red-200 px-1.5 py-0.5 text-red-700">blocked in portal</span>
+                  )
+                ) : null}
               </div>
             </a>
           ))}
@@ -152,7 +158,9 @@ function StartupPanel({ d, closeHref, authId }: { d: NonNullable<Awaited<ReturnT
         <>
           {s.bucket ? <Badge tone={s.bucket === "HOT10" ? "red" : "gray"}>{s.bucket}</Badge> : null}
           <Badge tone={s.lifecycle_status === "paused" ? "amber" : "green"}>{s.lifecycle_status ?? "not set"}</Badge>
-          {s.status === "blocked" ? <Badge tone="red">blocked in portal</Badge> : null}
+          {s.status === "blocked" ? (
+            s.lifecycle_status === "onboarding" ? <Badge tone="gray">portal not open yet</Badge> : <Badge tone="red">blocked in portal</Badge>
+          ) : null}
         </>
       }
     >

@@ -1,7 +1,7 @@
 # Final shift: CRM editing and WF1/WF2 on the database
 
-Status: design for review, 18 Dec 2026. Built and tested locally first; nothing is deployed, published
-in n8n or changed in production until the whole shift is ready (owner's decision, 18 Dec 2026).
+Status: **the workflows were switched on 19 Dec 2026** (§8). CRM editing is built but not deployed, and
+stays off. Sections 1–7 are the design as agreed on 18 Dec; where §8 differs, §8 is what happened.
 
 Decisions taken (18 Dec 2026):
 - Edits go to the database only. Nothing is written back to the Pilot sheet.
@@ -157,3 +157,29 @@ agent and WF1's opener and thesis steps get the same check.
   leaves the server, as the standing rules require for contact details). Not production.
 - CRM: the existing fake database and browser tests, with editing switched on.
 - n8n copies: dry runs against the local or practice database only.
+
+## 8. What happened on the shift day (19 Dec 2026)
+
+The sheet's owner ended the team's write access that day, so the switch came before the planned shadow run
+and covered every workflow, not only WF1 and WF2.
+
+- **Master:** schema `sheet` in the production database holds all 20 live tabs (migrations 0009–0014). The
+  final load came from a snapshot taken just before the switch; 0 cells differed from the sheet.
+- **n8n:** 27 workflows (WF1, WF2, the reply agent's tools, the five SYNC jobs, BOUNCE-WATCH, ONB-TRACK, the
+  correction and thesis jobs, the portal write-backs, LinkedIn and onboarding writers, the weekly founder
+  mail and the two comparison reports) call `rpc/sheet_*` instead of Google Sheets. Only those steps changed.
+- **Still on Google, on purpose:** the meetings, deal tracker, corrections, thesis and agent-task sheets,
+  which are other spreadsheets.
+- **Refresh:** `refresh-from-copy.sh` runs at :07, :22, :37 and :52, clear of SYNC-PIPELINE, and skips when
+  nothing changed. The nightly read of the sheet is off (`nightly_refresh` false, `copy_refresh` true).
+- **Instead of the shadow run:** dry runs of WF1 and WF2 on Google and on the database gave the same plan,
+  row for row; row and range reads were compared through n8n; writes, appends, duplicate keys and the
+  failure path were tested on a made-up tab, removed afterwards.
+- **One deliberate change:** if WF2 can save neither a write-back nor its failure log, the run stops
+  rather than keep sending emails nobody has recorded.
+
+**Rolling back.** Restore the previous version of a workflow in n8n's history. That only helps for reading:
+the sheet no longer accepts writes and lacks everything written since the switch, so copy the tabs back first.
+
+**Edits made in the sheet no longer reach the system**, including GLOBAL_PAUSE. Until CRM editing is
+deployed, a pause or a data change has to be made in the database copy.
