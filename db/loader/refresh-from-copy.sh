@@ -68,6 +68,12 @@ on=$(q -c "select coalesce((select value::text from public.app_config where key 
 rows=$(q -c "select count(*) from sheet.rows where tab = 'PIPELINE'")
 [[ $rows -gt 0 ]] || skip "the sheet copy has no PIPELINE rows yet"
 
+# Nothing written to the copy since the last good refresh: nothing to do.
+fresh=$(q -c "select not exists (select 1 from public.automation_runs where workflow = 'copy-refresh' and ok)
+                  or exists (select 1 from sheet.changes where at > (select max(started_at) - interval '2 minutes' from public.automation_runs where workflow = 'copy-refresh' and ok))
+                  or exists (select 1 from sheet.tabs where updated_at > (select max(started_at) from public.automation_runs where workflow = 'copy-refresh' and ok))")
+[[ $fresh == t ]] || skip "no change since the last refresh"
+
 # A PIPELINE that shrank since the last refresh means something deleted rows: stop and ask a person.
 prev=$(q -c "select (tabs -> 'PIPELINE' ->> 'rows') from staging.snapshots where id like 'db-%' order by id desc limit 1")
 if [[ -n $prev && $rows -lt $prev ]]; then
@@ -92,7 +98,7 @@ SQL
 )
 echo "$result"
 review=$(q -c "select count(*) from migration.issues where snapshot_id = '$snap' and severity = 'quarantine'")
-pruned=$(q -c "select public.sheet_prune_snapshots(96)")
+pruned=$(q -c "select public.sheet_prune_snapshots(8)")
 echo "Rows for review: $review. Old copy snapshots removed: $pruned."
 
 if grep -q '^RESULT ok$' <<<"$result"; then

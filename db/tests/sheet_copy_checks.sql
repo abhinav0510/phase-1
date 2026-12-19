@@ -79,7 +79,7 @@ select pg_temp.check((select cells ->> 'notes' from sheet.rows where tab = 'PIPE
 
 -- Update rows matched on a key (WF2 "LIVE Update PIPELINE").
 select pg_temp.check(sheet_update_rows('PIPELINE', 'deal_id', '[{"deal_id":"D00001","deal_shared":"Yes","notes":"sent"},{"deal_id":"D99999","notes":"x"}]')
-  = '{"updatedRows":1,"unmatched":["D99999"]}', 'update by deal_id reports unmatched keys');
+  = '{"updatedRows":1,"matchedRows":1,"unmatched":["D99999"]}', 'update by deal_id reports unmatched keys');
 select pg_temp.must_fail($q$select sheet_update_rows('PIPELINE', 'deal_id', '[{"deal_id":"D00001","colour":"red"}]')$q$, 'Column colour');
 select pg_temp.check((select cells ->> 'notes' from sheet.rows where tab = 'PIPELINE' and row_no = 2) = 'sent', 'matched row updated');
 
@@ -87,9 +87,32 @@ select pg_temp.check((select cells ->> 'notes' from sheet.rows where tab = 'PIPE
 select sheet_append_rows('ERROR LOG', '[{"timestamp":"2026-12-18T10:00:00Z","workflow":"WF2","error_type":"DATE_PARSE_FAILED"}]');
 select pg_temp.check((select row_no from sheet.rows where tab = 'ERROR LOG') = 2, 'log row appended at row 2');
 
+-- What the other workflows need (0014).
+select pg_temp.must_fail($q$select sheet_update_rows('PIPELINE', 'deal_id', '[{"deal_id":"D99999","notes":"x"}]', 'test', true)$q$, 'No row in PIPELINE');
+select sheet_append_rows('PIPELINE', '[{"deal_id":"D00001","startup":"Copy"}]');
+select sheet_update_rows('PIPELINE', 'deal_id', '[{"deal_id":"D00001","pause":"Yes"}]');
+select pg_temp.check((select string_agg(row_no::text, ',') from sheet.rows where tab = 'PIPELINE' and cells ->> 'pause' = 'Yes' and cells ->> 'deal_id' = 'D00001') = '2',
+  'a shared deal_id updates only the first row');
+select sheet_update_rows('PIPELINE', 'row_number', '[{"row_number":7,"notes":"by row"}]');
+select pg_temp.check((select cells ->> 'notes' from sheet.rows where tab = 'PIPELINE' and row_no = 7) = 'by row', 'update by row number');
+select pg_temp.must_fail($q$select sheet_append_rows('ERROR LOG', '[{"_live":true}]')$q$, 'Column _live');
+select pg_temp.check((sheet_append_rows('ERROR LOG', '[{"workflow":"WF2","_live":true,"test":[]}]', null, true) ->> 'firstRow')::int = 3, 'extra columns ignored when asked');
+select pg_temp.check(sheet_get('PIPELINE!A1:B2') -> 'values' = '[["deal_id","startup"],["D00001","Alpha"]]', 'sheet_get returns one range');
+select pg_temp.check(sheet_read_rows('PIPELINE') -> 0 ->> 'row_number' = '2' and sheet_read_rows('PIPELINE') -> 0 ->> 'next_due' = '2026-12-20'
+  and sheet_read_rows('PIPELINE') -> 1 -> 'notes' is not null, 'rows as objects: row number, dates as shown, blanks present');
+
+select pg_temp.check(sheet_batch_update('[{"range":"PIPELINE!F2:G3","values":[["",""],["",""]]},{"range":"CONFIG!B2","values":[["x"]]}]') #>> '{responses,0,updatedRange}'
+  = 'PIPELINE!F2:G3', 'batchUpdate reports the ranges it wrote');
+select pg_temp.check(sheet_batch_update('[]') ->> 'totalUpdatedCells' = '0', 'an empty batch writes nothing');
+select sheet_batch_update('[{"range":"''ERROR LOG''!A1:F9","values":[["timestamp","workflow","deal_id","error_type","details","resolved"],["2026-12-19","A","","","",""],["","","","","",""],["","","","","",""],["","","","","",""]]}]');
+select pg_temp.check((select count(*) from sheet.rows where tab = 'ERROR LOG') = 1, 'rewriting a block with blanks clears the old rows');
+select pg_temp.check((sheet_append_rows('ERROR LOG', '[{"workflow":"B"}]') ->> 'firstRow')::int = 3, 'and the next append follows the last filled row');
+
 -- A snapshot of the copy for the loader.
 create temp table t_snap as select sheet_take_snapshot() id;
-select pg_temp.check((select count(*) from staging.raw_rows where snapshot_id = (select id from t_snap)) = 7, 'snapshot copies every row');
+select pg_temp.check((select count(*) from staging.raw_rows where snapshot_id = (select id from t_snap) and tab <> 'ERROR LOG')
+                     = (select count(*) from sheet.rows where tab <> 'ERROR LOG'), 'snapshot copies every row the loader reads');
+select pg_temp.check((select count(*) from staging.raw_rows where snapshot_id = (select id from t_snap) and tab = 'ERROR LOG') = 0, 'logs stay out of the snapshot');
 
 -- Only the service role can call the service.
 set local role authenticated;
