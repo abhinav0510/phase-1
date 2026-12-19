@@ -8,6 +8,7 @@ import { getCrmInvestor, getCrmInvestors } from "@/server/data/admin";
 import type { InvestorView } from "@/server/data/v1/crm";
 import { formatDate } from "@/shared/lib/utils";
 import { DealList, Numbers } from "../deal-list";
+import { RecordEdit } from "../record-edit";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,7 @@ const isDnc = (v: { do_not_contact: boolean | null; status: string | null }) => 
 
 /** CRM Investors (sheet: INVESTORS + INVESTOR_CRITERIA), read-only. */
 export default async function CrmInvestorsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await requireAdmin();
+  const session = await requireAdmin();
   const sp = await searchParams;
   const view = (VIEWS.find(([k]) => k === sp.view)?.[0] ?? "all") as InvestorView;
   const page = Math.max(1, Number(sp.page ?? "1") || 1);
@@ -132,14 +133,14 @@ export default async function CrmInvestorsPage({ searchParams }: { searchParams:
         </CardBody>
       </Card>
 
-      {open ? <InvestorPanel d={open} closeHref={href({ open: undefined })} /> : null}
+      {open ? <InvestorPanel d={open} closeHref={href({ open: undefined })} authId={session.authId} /> : null}
     </div>
   );
 }
 
 const INPUT = "w-full rounded-lg border border-navy-200 px-3 py-2 text-sm outline-none focus:border-navy-500";
 
-function InvestorPanel({ d, closeHref }: { d: NonNullable<Awaited<ReturnType<typeof getCrmInvestor>>>; closeHref: string }) {
+function InvestorPanel({ d, closeHref, authId }: { d: NonNullable<Awaited<ReturnType<typeof getCrmInvestor>>>; closeHref: string; authId: string }) {
   const v = d.investor;
   const c = d.criteria;
   const n = d.summary;
@@ -243,6 +244,13 @@ function InvestorPanel({ d, closeHref }: { d: NonNullable<Awaited<ReturnType<typ
       <Section title="Deals" sheet="PIPELINE">
         <DealList deals={d.deals} other="startup" />
       </Section>
+      <RecordEdit
+        kind="investor"
+        authId={authId}
+        id={v.id}
+        version={v.version ?? 1}
+        current={{ status: v.status ?? "pending", do_not_contact: !!v.do_not_contact, contact_person: v.contact_person, notes: v.notes }}
+      />
     </CrmDrawer>
   );
 }

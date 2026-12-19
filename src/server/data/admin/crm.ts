@@ -20,6 +20,7 @@ import {
   type CrmStartupQuery,
 } from "@/server/data/v1/crm";
 import { dealBoardPage, dealOwners, lastRefresh } from "@/server/data/v1/deal-board";
+import { crmEditAccess, crmHistory, crmSettingRows, crmTeam, NO_EDITING, type CrmEditAccess } from "@/server/data/v1/crm-edit";
 
 /**
  * The read-only CRM tabs (team only). Every page calls requireAdmin() before these. They use the
@@ -28,8 +29,12 @@ import { dealBoardPage, dealOwners, lastRefresh } from "@/server/data/v1/deal-bo
 
 export async function getCrmFrame() {
   const db = createAdminClient();
-  const [refreshedAt, paused] = await Promise.all([lastRefresh(db), crmPauseCopy(db)]);
-  return { refreshedAt, paused };
+  const [refreshedAt, paused, editing] = await Promise.all([
+    lastRefresh(db),
+    crmPauseCopy(db),
+    db.from("app_config").select("value").eq("key", "crm_editing").maybeSingle().then((r) => (r.data as { value: unknown } | null)?.value === true, () => false),
+  ]);
+  return { refreshedAt, paused, editing };
 }
 
 export async function getCrmOverview() {
@@ -84,4 +89,36 @@ export async function getCrmSettings() {
 
 export async function getCrmSearch(q: string | undefined) {
   return crmSearch(createAdminClient(), q);
+}
+
+/**
+ * Editing (off until the shift day): what the signed-in person may change. A read failure means no
+ * editing, never a broken page.
+ */
+export async function getCrmEditAccess(authId: string): Promise<CrmEditAccess> {
+  try {
+    return await crmEditAccess(createAdminClient(), authId);
+  } catch {
+    return NO_EDITING;
+  }
+}
+
+export async function getCrmSettingEditor() {
+  const db = createAdminClient();
+  const [rows, history] = await Promise.all([crmSettingRows(db).catch(() => []), crmHistory(db, "app_config", undefined, 15).catch(() => [])]);
+  return { rows, history };
+}
+
+export async function getCrmRecordEdit(table: "startups" | "investors" | "deals", rowId: string, withTeam = false) {
+  const db = createAdminClient();
+  const [history, team, login] = await Promise.all([
+    crmHistory(db, table, rowId).catch(() => []),
+    withTeam ? crmTeam(db).catch(() => []) : Promise.resolve([]),
+    table === "startups"
+      ? db.from("app_users").select("id").eq("startup_id", Number(rowId)).eq("role", "founder").limit(1)
+          .then((r) => (r.error ? null : (r.data ?? []).length > 0), () => null)
+      : Promise.resolve(null),
+  ]);
+  /** hasLogin: true / false for a startup (null when unknown or not a startup). */
+  return { history, team, hasLogin: login };
 }

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { RecordEdit } from "../../record-edit";
 import { ArrowLeft } from "lucide-react";
 import { Card, CardHeader, CardBody } from "@/client/components/admin/ui/card";
 import { Table, THead, TH, TBody, TR, TD, EmptyState } from "@/client/components/admin/ui/table";
@@ -62,7 +63,7 @@ function ist(at: string | null | undefined): string {
  * as the mail log recorded it, the timeline, and meetings between the startup and the investor.
  */
 export default async function CrmDealPage({ params }: { params: Promise<{ code: string }> }) {
-  await requireAdmin();
+  const session = await requireAdmin();
   const { code } = await params;
   const deal = await getCrmDeal(decodeURIComponent(code));
   if (!deal) notFound();
@@ -272,6 +273,15 @@ export default async function CrmDealPage({ params }: { params: Promise<{ code: 
           )}
         </CardBody>
       </Card>
+      <RecordEdit
+            boxed
+            kind="deal"
+            authId={session.authId}
+            id={b.deal_id}
+            code={b.deal_code}
+            version={r.version ?? 1}
+            current={{ next_action: b.next_action, next_due: b.next_due, notes: r.notes, is_paused: !!b.is_paused, pause_reason: r.pause_reason }}
+          />
     </div>
   );
 }

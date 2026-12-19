@@ -11,7 +11,7 @@ import { getCrmFrame } from "@/server/data/admin";
  */
 export default async function CrmLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
-  const { refreshedAt, paused } = await getCrmFrame();
+  const { refreshedAt, paused, editing } = await getCrmFrame();
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-navy-100/80 bg-white px-5 pt-4 shadow-soft">
@@ -19,11 +19,17 @@ export default async function CrmLayout({ children }: { children: React.ReactNod
           <div className="min-w-0 flex-1">
             <h1 className="text-lg font-semibold text-navy-900">CRM</h1>
             <p className="text-xs text-navy-500" data-refreshed>
-              Read-only.{" "}
-              {refreshedAt
-                ? `Database as of ${ist(refreshedAt.at)} IST (${refreshedAt.how === "nightly" ? "nightly refresh" : "last reload"}).`
-                : "Not loaded from the sheet yet."}{" "}
-              Changes are still made in the Pilot sheet; they show here after the next refresh.
+              {editing ? (
+                <>Editing on. Changes saved here reach the workflows on their next run.</>
+              ) : (
+                <>
+                  Read-only.{" "}
+                  {refreshedAt
+                    ? `Database as of ${ist(refreshedAt.at)} IST (${refreshedAt.how === "nightly" ? "nightly refresh" : "last reload"}).`
+                    : "Not loaded from the sheet yet."}{" "}
+                  Changes are still made in the Pilot sheet; they show here after the next refresh.
+                </>
+              )}
             </p>
           </div>
           <span
@@ -31,7 +37,7 @@ export default async function CrmLayout({ children }: { children: React.ReactNod
             title="The copy of CONFIG!B19 from the last refresh. The live switch is still the cell in the Pilot sheet."
             className={`rounded-full px-2.5 py-1 text-xs font-medium ${paused ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}
           >
-            {paused === null ? "Pause: not loaded" : paused ? "Sharing paused (sheet copy)" : "Sharing on (sheet copy)"}
+            {paused === null ? "Pause: not loaded" : `${paused ? "Sharing paused" : "Sharing on"}${editing ? "" : " (sheet copy)"}`}
           </span>
           <form action="/admin/crm/search" className="flex w-full items-center gap-2 sm:w-72">
             <label className="relative flex-1">

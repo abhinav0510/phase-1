@@ -347,8 +347,22 @@ function buildBaseSeed() {
       // database function returns; the mock's rpc handler filters it. Mail rows carry no startup or
       // investor, so no founder or investor page ever counts them.
       team_members: [
-        { id: 1, display_name: "Aditya" },
-        { id: 2, display_name: "Shradha" },
+        { id: 1, display_name: "Owner One", active: true, user_id: null, is_super_admin: false },
+        { id: 2, display_name: "Owner Two", active: true, user_id: null, is_super_admin: false },
+        // The signed-in team account, for editing in the CRM (off until crm_editing is true).
+        { id: 3, display_name: "Demo Team Lead", active: true, user_id: USER.team, is_super_admin: true },
+      ],
+      team_permissions: [],
+      audit_log: [],
+      setting_rules: [
+        { key: "global_pause", sheet_key: "GLOBAL_PAUSE", kind: "switch", min_value: null, max_value: null, is_cap: false, permission: "controls.pause",
+          used_by: "WF1, WF2, reply agent", grp: "Pause", sort: 1, label: "Pause all deal sharing", help: "Stops matching and sending until switched back." },
+        { key: "daily_new_sends_per_mailbox", sheet_key: "DAILY_NEW_SENDS", kind: "int", min_value: 0, max_value: 500, is_cap: true, permission: "controls.caps",
+          used_by: "WF2", grp: "Sending", sort: 10, label: "New investors per mailbox per day", help: null },
+        { key: "followup_gaps_days", sheet_key: "FU1_DAYS, FU2_DAYS, FU3_DAYS", kind: "gaps", min_value: 1, max_value: 60, is_cap: false, permission: "controls.caps",
+          used_by: "WF2", grp: "Follow-ups", sort: 20, label: "Follow-up days from the first email", help: null },
+        { key: "manual_startups", sheet_key: "MANUAL_STARTUPS", kind: "list", min_value: null, max_value: null, is_cap: false, permission: "records.edit",
+          used_by: "WF1, WF2, reply agent", grp: "Lists", sort: 30, label: "Startups shared by hand", help: null },
       ],
       deal_board: [
         crmBoard(9001, "D90001", STARTUP.alpha, "Demo Alpha Foods", INVESTOR.capital, "Demo Capital", 1, "Aditya", "interested",
@@ -395,6 +409,9 @@ function buildBaseSeed() {
         { key: "daily_new_sends_per_mailbox", value: 25, description: null, updated_at: iso(-1) },
         { key: "send_window", value: { tz: "Asia/Kolkata", start: "09:30", end: "18:30", days: [1, 2, 3, 4, 5] }, description: null, updated_at: iso(-1) },
         { key: "followup_gaps_days", value: [2, 6, 10], description: null, updated_at: iso(-1) },
+        { key: "manual_startups", value: [], description: null, updated_at: iso(-1) },
+        { key: "safe_ceiling_per_mailbox", value: 120, description: null, updated_at: iso(-1) },
+        { key: "crm_editing", value: false, description: null, updated_at: iso(-1) },
       ],
       email_templates: [
         { key: "initial", subject: "{{startup}} | {{one_liner}}", version: 3, updated_at: iso(-20) },

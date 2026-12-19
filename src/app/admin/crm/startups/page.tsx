@@ -4,9 +4,10 @@ import { Badge } from "@/client/components/ui/badge";
 import { CrmDrawer } from "@/client/components/admin/crm/drawer";
 import { Chips, Facts, Pager, Section, crore, list, withParams } from "@/client/components/admin/crm/ui";
 import { requireAdmin } from "@/server/auth/session";
-import { getCrmStartup, getCrmStartups } from "@/server/data/admin";
+import { getCrmEditAccess, getCrmStartup, getCrmStartups } from "@/server/data/admin";
 import { formatDate } from "@/shared/lib/utils";
 import { DealList, Numbers } from "../deal-list";
+import { RecordEdit } from "../record-edit";
 
 export const dynamic = "force-dynamic";
 
@@ -16,14 +17,15 @@ const BUCKETS = ["HOT10", "A", "C", "UNASSIGNED"];
 
 /** CRM Startups (sheet: STARTUPS + STARTUP_PROFILE + Founders Info), read-only. */
 export default async function CrmStartupsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await requireAdmin();
+  const session = await requireAdmin();
   const sp = await searchParams;
-  const view = sp.view === "paused" || sp.view === "all" ? sp.view : "active";
+  const view = sp.view === "paused" || sp.view === "all" || sp.view === "onboarding" ? sp.view : "active";
   const page = Math.max(1, Number(sp.page ?? "1") || 1);
   const openId = sp.open ? Number(sp.open) : NaN;
-  const [{ page: data, counts, owners }, open] = await Promise.all([
+  const [{ page: data, counts, owners }, open, access] = await Promise.all([
     getCrmStartups({ view, bucket: sp.bucket || undefined, owner: sp.owner || undefined, search: sp.q, page, pageSize: PAGE_SIZE }),
     Number.isInteger(openId) ? getCrmStartup(openId) : Promise.resolve(null),
+    getCrmEditAccess(session.authId),
   ]);
   const href = (changes: Record<string, string | undefined>) => withParams(PATH, sp, changes);
   const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
@@ -33,11 +35,22 @@ export default async function CrmStartupsPage({ searchParams }: { searchParams: 
       <Card>
         <CardBody className="space-y-3">
           <h2 className="sr-only">Startups</h2>
+          {access.on && access.onboard ? (
+            <div className="flex justify-end">
+              {/* A plain link (see the tab links): Next.js client navigation can drop clicks in the CRM. */}
+              <a href="/admin/crm/startups/new" data-add-startup className="rounded-lg bg-navy-800 px-3 py-2 text-sm font-medium text-white hover:bg-navy-700">
+                Add a startup
+              </a>
+            </div>
+          ) : null}
           <Chips
             current={view}
             options={[
               { key: "active", label: "Active", count: counts.active, href: href({ view: "active", page: undefined, open: undefined }) },
               { key: "paused", label: "Paused", count: counts.paused, href: href({ view: "paused", page: undefined, open: undefined }) },
+              ...(counts.onboarding > 0
+                ? [{ key: "onboarding", label: "Onboarding", count: counts.onboarding, href: href({ view: "onboarding", page: undefined, open: undefined }) }]
+                : []),
               { key: "all", label: "All", count: counts.all, href: href({ view: "all", page: undefined, open: undefined }) },
             ]}
           />
@@ -97,9 +110,15 @@ export default async function CrmStartupsPage({ searchParams }: { searchParams: 
               <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
                 <span className="rounded border border-navy-100 px-1.5 py-0.5 text-navy-600">{s.owner_name ?? "No owner"}</span>
                 <span className={`rounded border px-1.5 py-0.5 ${s.lifecycle_status === "paused" ? "border-amber-200 text-amber-700" : "border-emerald-200 text-emerald-700"}`}>
-                  {s.lifecycle_status === "paused" ? "○ Paused" : s.lifecycle_status === "active" ? "● Active" : "Not set"}
+                  {s.lifecycle_status === "paused" ? "○ Paused" : s.lifecycle_status === "active" ? "● Active" : s.lifecycle_status === "onboarding" ? "◌ Onboarding" : "Not set"}
                 </span>
-                {s.status === "blocked" ? <span className="rounded border border-red-200 px-1.5 py-0.5 text-red-700">blocked in portal</span> : null}
+                {s.status === "blocked" ? (
+                  s.lifecycle_status === "onboarding" ? (
+                    <span className="rounded border border-navy-100 px-1.5 py-0.5 text-navy-600">portal not open yet</span>
+                  ) : (
+                    <span className="rounded border border-red-200 px-1.5 py-0.5 text-red-700">blocked in portal</span>
+                  )
+                ) : null}
               </div>
             </a>
           ))}
@@ -109,7 +128,7 @@ export default async function CrmStartupsPage({ searchParams }: { searchParams: 
         <Pager page={page} totalPages={totalPages} href={(p) => href({ page: String(p), open: undefined })} />
       </Card>
 
-      {open ? <StartupPanel d={open} closeHref={href({ open: undefined })} /> : null}
+      {open ? <StartupPanel d={open} closeHref={href({ open: undefined })} authId={session.authId} /> : null}
     </div>
   );
 }
@@ -125,7 +144,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function StartupPanel({ d, closeHref }: { d: NonNullable<Awaited<ReturnType<typeof getCrmStartup>>>; closeHref: string }) {
+function StartupPanel({ d, closeHref, authId }: { d: NonNullable<Awaited<ReturnType<typeof getCrmStartup>>>; closeHref: string; authId: string }) {
   const s = d.startup;
   const p = d.profile;
   const n = d.summary;
@@ -139,7 +158,9 @@ function StartupPanel({ d, closeHref }: { d: NonNullable<Awaited<ReturnType<type
         <>
           {s.bucket ? <Badge tone={s.bucket === "HOT10" ? "red" : "gray"}>{s.bucket}</Badge> : null}
           <Badge tone={s.lifecycle_status === "paused" ? "amber" : "green"}>{s.lifecycle_status ?? "not set"}</Badge>
-          {s.status === "blocked" ? <Badge tone="red">blocked in portal</Badge> : null}
+          {s.status === "blocked" ? (
+            s.lifecycle_status === "onboarding" ? <Badge tone="gray">portal not open yet</Badge> : <Badge tone="red">blocked in portal</Badge>
+          ) : null}
         </>
       }
     >
@@ -214,6 +235,13 @@ function StartupPanel({ d, closeHref }: { d: NonNullable<Awaited<ReturnType<type
       <Section title="Deals" sheet="PIPELINE">
         <DealList deals={d.deals} other="investor" />
       </Section>
+      <RecordEdit
+        kind="startup"
+        authId={authId}
+        id={s.id}
+        version={s.version ?? 1}
+        current={{ lifecycle_status: s.lifecycle_status, pause_reason: s.pause_reason, bucket: s.bucket, owner_id: s.owner_id ?? null, notes: s.notes }}
+      />
       <div className="pt-1">
         {/* A plain link: Next.js's client navigation can drop a click into a detail page (see Profiles). */}
         <a href={`/admin/startups/${s.id}`} className="rounded-lg border border-navy-200 px-3 py-2 text-sm text-navy-700 hover:bg-navy-50">

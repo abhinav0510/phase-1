@@ -39,8 +39,8 @@ export interface CrmStartupRow {
 }
 
 export interface CrmStartupQuery {
-  /** active / paused (lifecycle), or all. */
-  view: "active" | "paused" | "all";
+  /** active / paused / onboarding (lifecycle), or all. */
+  view: "active" | "paused" | "onboarding" | "all";
   bucket?: string;
   owner?: string;
   search?: string;
@@ -64,7 +64,7 @@ export async function crmStartups(db: SupabaseClient, q: CrmStartupQuery): Promi
 }
 
 /** How many startups are active, paused and in total, for the filter chips. */
-export async function crmStartupCounts(db: SupabaseClient): Promise<{ active: number; paused: number; all: number }> {
+export async function crmStartupCounts(db: SupabaseClient): Promise<{ active: number; paused: number; onboarding: number; all: number }> {
   const count = async (lifecycle?: string) => {
     let req = db.from("startups").select("id", { count: "exact", head: true });
     if (lifecycle) req = req.eq("lifecycle_status", lifecycle);
@@ -72,8 +72,8 @@ export async function crmStartupCounts(db: SupabaseClient): Promise<{ active: nu
     if (res.error) throw fail("startup counts", res.error);
     return res.count ?? 0;
   };
-  const [active, paused, all] = await Promise.all([count("active"), count("paused"), count()]);
-  return { active, paused, all };
+  const [active, paused, onboarding, all] = await Promise.all([count("active"), count("paused"), count("onboarding"), count()]);
+  return { active, paused, onboarding, all };
 }
 
 /** Distinct owners on the startup list, for the owner filter. */
@@ -92,6 +92,8 @@ export interface CrmStartupDetail {
     mandate_closed_on: string | null;
     notes: string | null;
     updated_at: string | null;
+    version?: number;
+    owner_id?: number | null;
   };
   contacts: { founder_name: string | null; email: string | null; phone: string | null; location: string | null; is_primary: boolean | null }[];
   profile: {
@@ -113,7 +115,7 @@ export async function crmStartup(db: SupabaseClient, id: number): Promise<CrmSta
   if (!Number.isInteger(id) || id <= 0) return null;
   const s = await db
     .from("startups")
-    .select(`${STARTUP_LIST},subsector,raise_inr_cr,runway_months,mandate_signed_on,mandate_closed_on,notes,updated_at`)
+    .select(`${STARTUP_LIST},subsector,raise_inr_cr,runway_months,mandate_signed_on,mandate_closed_on,notes,updated_at,version,owner_id`)
     .eq("id", id)
     .maybeSingle();
   if (s.error) throw fail("the startup", s.error);
@@ -213,6 +215,7 @@ export interface CrmInvestorDetail {
     contacted_by: string | null;
     why_line: string | null;
     notes: string | null;
+    version?: number;
   };
   criteria: {
     status: string | null;
@@ -242,7 +245,7 @@ export async function crmInvestor(db: SupabaseClient, id: number): Promise<CrmIn
   if (!Number.isInteger(id) || id <= 0) return null;
   const v = await db
     .from("investors")
-    .select(`${INVESTOR_LIST},email,linkedin_url,cheque_min_cr,cheque_max_cr,suppressed_reason,thesis_call_on,contacted_by,why_line,notes`)
+    .select(`${INVESTOR_LIST},email,linkedin_url,cheque_min_cr,cheque_max_cr,suppressed_reason,thesis_call_on,contacted_by,why_line,notes,version`)
     .eq("id", id)
     .maybeSingle();
   if (v.error) throw fail("the investor", v.error);

@@ -3,7 +3,8 @@ import { Table, THead, TH, TBody, TR, TD, EmptyState } from "@/client/components
 import { Badge } from "@/client/components/ui/badge";
 import { SheetTag, ist } from "@/client/components/admin/crm/ui";
 import { requireAdmin } from "@/server/auth/session";
-import { getCrmSettings } from "@/server/data/admin";
+import { getCrmEditAccess, getCrmSettingEditor, getCrmSettings } from "@/server/data/admin";
+import { History, SettingsEditor } from "../edit";
 
 export const dynamic = "force-dynamic";
 
@@ -46,8 +47,9 @@ const REPLACES: [string, string][] = [
 
 /** CRM Settings (sheet: CONFIG + TEMPLATES): what the senders run with, read-only. */
 export default async function CrmSettingsPage() {
-  await requireAdmin();
-  const { config, workflows, templates } = await getCrmSettings();
+  const session = await requireAdmin();
+  const [{ config, workflows, templates }, access] = await Promise.all([getCrmSettings(), getCrmEditAccess(session.authId)]);
+  const editor = access.on ? await getCrmSettingEditor() : null;
   const pause = config.find((c) => c.key === "global_pause");
   const paused = pause?.value === true || pause?.value === "true";
   const ordered = [
@@ -58,6 +60,28 @@ export default async function CrmSettingsPage() {
   return (
     <div className="space-y-4">
       <h2 className="sr-only">Settings</h2>
+      {editor && editor.rows.length > 0 ? (
+        <>
+          <Card>
+            <CardHeader
+              title="Settings"
+              subtitle="Changes save to the database and the sheet copy; the workflows use them from their next run"
+              action={<SheetTag>CONFIG</SheetTag>}
+            />
+            <CardBody className="p-0">
+              <SettingsEditor rows={editor.rows} access={access} />
+            </CardBody>
+          </Card>
+          <Card>
+            <CardHeader title="Recent setting changes" />
+            <CardBody>
+              <History entries={editor.history} rowLabels={Object.fromEntries(editor.rows.map((r) => [r.key, r.label]))} />
+            </CardBody>
+          </Card>
+        </>
+      ) : null}
+
+      {editor ? null : (
       <Card>
         <CardHeader title="Deal sharing pause" action={<SheetTag>CONFIG!B19</SheetTag>} />
         <CardBody className="space-y-2 text-sm" >
@@ -71,6 +95,8 @@ export default async function CrmSettingsPage() {
           </p>
         </CardBody>
       </Card>
+
+      )}
 
       <Card>
         <CardHeader title="Sending rules" subtitle="As copied from CONFIG at the last refresh" action={<SheetTag>CONFIG</SheetTag>} />
@@ -175,7 +201,9 @@ export default async function CrmSettingsPage() {
             ))}
           </ul>
           <p className="mt-3 text-xs text-navy-500">
-            Read-only for now. Editing moves here tab by tab once the senders read the database instead of the sheet (plan Phases 6–7).
+            {access.on
+              ? "Settings, startups, investors and deals can be edited here; changes reach the workflows through the database copy of the sheet."
+              : "Read-only for now. Editing switches on when the workflows read the database instead of the sheet."}
           </p>
         </CardBody>
       </Card>

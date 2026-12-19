@@ -217,6 +217,68 @@ function sortRows(rows, order) {
   });
 }
 
+// ---------------------------------------------------------------- CRM editing
+function crmEdit(fn, args, res) {
+  const fail = (message) => send(res, 400, { code: "P0001", message, details: null, hint: null });
+  const cfg = (k) => (db.app_config ?? []).find((c) => c.key === k);
+  if (cfg("crm_editing")?.value !== true) return fail("editing_off: editing in the CRM is not switched on yet; make the change in the Pilot sheet");
+  const member = (db.team_members ?? []).find((t) => t.user_id === args.uid);
+  if (!member?.is_super_admin) return fail("not_allowed: you need the records.edit permission for this change");
+  const now = new Date().toISOString();
+  const audit = (table, rowId, before, after) =>
+    (db.audit_log ??= []).push({ id: nextId++, table_name: table, row_id: String(rowId), op: "update", changed_by: `user:${args.uid}`, changed_at: now, old_row: before, new_row: { ...after } });
+  const conflict = () => fail(`conflict: changed by someone else at ${new Date().toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" })} IST; reload and try again`);
+  if (fn === "crm_onboard_startup") {
+    const p = args.p ?? {};
+    const key = (n) => String(n ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if ((db.startups ?? []).some((x) => key(x.name) === key(p.name))) return fail(`invalid: a startup called ${p.name} already exists`);
+    if ((db.startup_contacts ?? []).some((c) => c.email === p.founder_email)) {
+      return fail(`invalid: ${p.founder_email} is already a founder email for another startup; founders sign in with it, so it must be unique`);
+    }
+    const owner = (db.team_members ?? []).find((t) => t.id === p.owner_id);
+    const id = nextId++;
+    db.startups.push({
+      id, name: p.name, sector: p.sector, stage: p.stage, bucket: p.desk === "ANGEL" ? "A" : "C", owner_id: p.owner_id, owner_name: owner?.display_name ?? null,
+      status: "live", lifecycle_status: "onboarding", raise_inr_cr: p.raise_cr, ask_as_written: `INR ${p.raise_cr} Cr`, revenue_note: p.revenue,
+      desk: p.desk, pause_reason: null, notes: null, version: 1, created_at: now, updated_at: now,
+    });
+    (db.startup_contacts ??= []).push({ id: nextId++, startup_id: id, email: p.founder_email, founder_name: p.founder_name, phone: p.founder_phone, is_primary: true, source: "crm" });
+    return send(res, 200, { startup_id: id, name: p.name });
+  }
+  if (fn === "crm_set_setting") {
+    const row = cfg(args.p_key);
+    const rule = (db.setting_rules ?? []).find((r) => r.key === args.p_key);
+    if (!row || !rule) return fail(`unknown_setting: ${args.p_key} cannot be changed in the CRM`);
+    if (args.p_expected && row.updated_at !== args.p_expected) return conflict();
+    if (rule.kind === "int" && (args.p_value < rule.min_value || args.p_value > rule.max_value)) {
+      return fail(`invalid: ${rule.label} must be a whole number from ${rule.min_value} to ${rule.max_value}`);
+    }
+    const before = { ...row };
+    Object.assign(row, { value: args.p_value, updated_at: now, updated_by: args.uid });
+    audit("app_config", row.key, before, row);
+    return send(res, 200, row);
+  }
+  const table = { crm_update_startup: "startups", crm_update_investor: "investors", crm_update_deal: "deals" }[fn];
+  if (!table) return send(res, 404, { code: "PGRST202", message: `Could not find the function public.${fn}` });
+  const row = (db[table] ?? []).find((r) => (table === "deals" ? r.deal_code === args.p_code : r.id === args.p_id));
+  if (!row) return fail(`not_found: ${table}`);
+  if ((row.version ?? 1) !== args.p_version) return conflict();
+  const c = args.p_changes ?? {};
+  if ((c.lifecycle_status === "paused" || c.is_paused === true) && !String(c.pause_reason ?? row.pause_reason ?? "").trim()) {
+    return fail(`invalid: give a reason when pausing a ${table === "deals" ? "deal" : "startup"}`);
+  }
+  const before = { ...row };
+  Object.assign(row, c, { version: (row.version ?? 1) + 1, updated_at: now });
+  if (c.lifecycle_status === "active" || c.is_paused === false) row.pause_reason = c.pause_reason ?? null;
+  if (table === "deals") {
+    // The board is a view of the deal: keep it in step.
+    const b = (db.deal_board ?? []).find((x) => x.deal_code === row.deal_code);
+    if (b) Object.assign(b, { next_action: row.next_action ?? b.next_action, next_due: row.next_due ?? b.next_due, is_paused: !!row.is_paused });
+  }
+  audit(table, row.id, before, row);
+  return send(res, 200, row);
+}
+
 // ---------------------------------------------------------------- PostgREST handler
 function rest(req, url, body, res) {
   const table = decodeURIComponent(url.pathname.split("/")[3]);
@@ -246,6 +308,9 @@ function rest(req, url, body, res) {
     if (fn === "daily_report") {
       return send(res, 200, (db.daily_report ?? []).filter((r) => r.on_day === args.on_day).map(({ on_day: _d, ...r }) => r));
     }
+    // CRM editing (db/migrations/0009): the checks people see. The real rules are tested in SQL
+    // (db/tests/crm_edit_checks.sql); this only answers like the database does.
+    if (fn.startsWith("crm_")) return crmEdit(fn, args, res);
     if (fn !== "deal_board") return send(res, 404, { code: "PGRST202", message: `Could not find the function public.${fn}` });
     const rows = sortRows(filterRows("deal_board", params), url.searchParams.get("order"))
       .filter((r) => (args.owner == null || r.owner_id === args.owner) && (!args.only_active || r.is_active));
@@ -430,10 +495,23 @@ function auth(req, url, body, res) {
     return send(res, 200, {});
   }
 
+  // Creating a login (CRM onboarding).
+  if (path === "/admin/users" && req.method === "POST") {
+    const email = String(body.email ?? "").toLowerCase();
+    if (users.some((u) => u.email === email)) return send(res, 422, { code: 422, error_code: "email_exists", msg: "A user with this email address has already been registered" });
+    const user = { id: randomUUID(), email, password: body.password, app_metadata: body.app_metadata ?? {}, user_metadata: body.user_metadata ?? {} };
+    users.push(user);
+    return send(res, 200, publicUser(user));
+  }
+
   const adminUser = path.match(/^\/admin\/users\/([^/]+)$/);
   if (adminUser) {
     const user = users.find((u) => u.id === adminUser[1]);
     if (!user) return send(res, 404, { code: 404, msg: "User not found" });
+    if (req.method === "DELETE") {
+      users = users.filter((u) => u !== user);
+      return send(res, 200, {});
+    }
     if (req.method === "PUT") {
       if (body.password) user.password = body.password;
       if (body.app_metadata) user.app_metadata = body.app_metadata;
@@ -595,6 +673,11 @@ createServer((req, res) => {
       }
       if (/^\/(rest|auth|storage)\/v1\/|^\/webhook\//.test(url.pathname)) {
         requestLog.push(`${req.method} ${url.pathname.replace(/^\/rest\/v1\//, "")}`);
+      }
+      if (url.pathname === "/__config") {
+        const row = (db.app_config ?? []).find((c) => c.key === url.searchParams.get("key"));
+        if (row) Object.assign(row, { value: JSON.parse(url.searchParams.get("value") ?? "null"), updated_at: new Date().toISOString() });
+        return send(res, 200, row ?? null);
       }
       if (url.pathname === "/__state") return send(res, 200, db[url.searchParams.get("table")] ?? null);
       if (url.pathname === "/__webhooks") return send(res, 200, webhooks);

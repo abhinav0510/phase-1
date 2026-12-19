@@ -44,6 +44,9 @@ export { type CrmDeals, getCrmDeals } from "./crm-deals";
 export { type CrmDeal, getCrmDeal } from "./crm-deal";
 export {
   getCrmDocRequests,
+  getCrmEditAccess,
+  getCrmRecordEdit,
+  getCrmSettingEditor,
   getCrmFollowups,
   getCrmFrame,
   getCrmInvestor,

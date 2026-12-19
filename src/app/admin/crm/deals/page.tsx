@@ -23,7 +23,7 @@ const STATUS_TONE: Record<string, "green" | "blue" | "violet" | "amber" | "red" 
  * deal_board function, so it shows the database as of the last refresh, not the live sheet.
  */
 export default async function CrmDealsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await requireAdmin();
+  const session = await requireAdmin();
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page ?? "1") || 1);
   const ownerId = sp.owner ? Number(sp.owner) || undefined : undefined;
@@ -186,7 +186,7 @@ export default async function CrmDealsPage({ searchParams }: { searchParams: Pro
           </div>
         </CardBody>
       </Card>
-      {openDeal ? <DealPanel deal={openDeal} closeHref={href({ open: undefined })} /> : null}
+      {openDeal ? <DealPanel deal={openDeal} closeHref={href({ open: undefined })} authId={session.authId} /> : null}
     </div>
   );
 }
