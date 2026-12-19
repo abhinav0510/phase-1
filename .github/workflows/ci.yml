@@ -114,6 +114,8 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/loader/tests/reply_rerun_check.sql
       - name: Check that a startup's status follows the sheet copy on every load
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/loader/tests/startup_status_check.sql
+      - name: Check that CRM settings show what the workflows read
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/loader/tests/settings_check.sql
 
   backups:
     name: Backup and restore round trip

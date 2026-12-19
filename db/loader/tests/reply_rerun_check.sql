@@ -37,7 +37,7 @@ end $$;
 create or replace function pg_temp.load(p_id text) returns void
 language plpgsql as $$
 begin
-  drop table if exists s_in, i_in, c_in, p_in, p_ok, p_msg, cfg, sp_in, f_in;
+  drop table if exists s_in, i_in, c_in, p_in, p_ok, p_msg, cfg, cfg_rules, sp_in, f_in;
   perform migration.run_load(p_id);
 end $$;
 
