@@ -97,6 +97,9 @@ select pg_temp.must_fail(format($q$select crm_update_startup(%L, %s, 1, '{"name"
   'not_editable');
 select pg_temp.must_fail(format($q$select crm_update_startup(%L, %s, 99, '{"notes": "x"}')$q$, (select editor from t_ids), (select sid from t_ids)),
   'conflict');
+update team_members set owns_startups = false where display_name = 'Test Viewer';
+select pg_temp.must_fail(format($q$select crm_update_startup(%L, %s, 1, '{"owner_id": %s}')$q$, (select editor from t_ids), (select sid from t_ids),
+  (select id from team_members where display_name = 'Test Viewer')), 'invalid: that person has no sending mailbox');
 select pg_temp.must_fail(format($q$select crm_update_startup(%L, %s, 1, '{"lifecycle_status": "paused"}')$q$, (select editor from t_ids), (select sid from t_ids)),
   'invalid');
 select crm_update_startup((select editor from t_ids), (select sid from t_ids), 1,

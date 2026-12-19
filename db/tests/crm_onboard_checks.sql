@@ -54,6 +54,12 @@ select pg_temp.must_fail(format($q$select crm_onboard_startup(%L, %L)$q$, (selec
 select pg_temp.must_fail(format($q$select crm_onboard_startup(%L, %L)$q$, (select ok_user from t), (select p || '{"raise_cr": "lots"}' from t)), 'invalid: amounts');
 select pg_temp.must_fail(format($q$select crm_onboard_startup(%L, %L)$q$, (select ok_user from t), (select p || '{"name": "test startup ONE"}' from t)), 'invalid: a startup called');
 
+-- Someone without a sending mailbox cannot be made the owner.
+update team_members set owns_startups = false where display_name = 'Test No Perm';
+select pg_temp.must_fail(format($q$select crm_onboard_startup(%L, %L)$q$, (select ok_user from t),
+  (select p || jsonb_build_object('owner_id', (select id from team_members where display_name = 'Test No Perm')) from t)),
+  'invalid: that person has no sending mailbox');
+
 -- Before the shift's copy is loaded: the database rows only.
 create temp table made as select crm_onboard_startup((select ok_user from t), (select p from t)) r;
 create temp table s as select * from startups where id = (select (r ->> 'startup_id')::bigint from made);

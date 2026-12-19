@@ -112,6 +112,8 @@ jobs:
         run: psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -f db/loader/transform.sql
       - name: Sheet loader re-run keeps changed replies
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/loader/tests/reply_rerun_check.sql
+      - name: Check that a startup's status follows the sheet copy on every load
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/loader/tests/startup_status_check.sql
 
   backups:
     name: Backup and restore round trip
