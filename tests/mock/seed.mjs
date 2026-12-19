@@ -347,10 +347,10 @@ function buildBaseSeed() {
       // database function returns; the mock's rpc handler filters it. Mail rows carry no startup or
       // investor, so no founder or investor page ever counts them.
       team_members: [
-        { id: 1, display_name: "Owner One", active: true, user_id: null, is_super_admin: false },
-        { id: 2, display_name: "Owner Two", active: true, user_id: null, is_super_admin: false },
+        { id: 1, display_name: "Owner One", active: true, owns_startups: true, user_id: null, is_super_admin: false },
+        { id: 2, display_name: "Owner Two", active: true, owns_startups: true, user_id: null, is_super_admin: false },
         // The signed-in team account, for editing in the CRM (off until crm_editing is true).
-        { id: 3, display_name: "Demo Team Lead", active: true, user_id: USER.team, is_super_admin: true },
+        { id: 3, display_name: "Demo Team Lead", active: true, owns_startups: false, user_id: USER.team, is_super_admin: true },
       ],
       team_permissions: [],
       audit_log: [],

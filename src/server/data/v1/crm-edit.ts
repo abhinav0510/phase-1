@@ -80,9 +80,9 @@ export async function crmHistory(db: SupabaseClient, table: "startups" | "invest
     .slice(0, limit);
 }
 
-/** Active team members, for the owner picker. */
+/** Active team members who can own a startup (they have a sending mailbox), for the owner picker. */
 export async function crmTeam(db: SupabaseClient): Promise<{ id: number; name: string }[]> {
-  const res = await db.from("team_members").select("id,display_name,active").order("display_name");
+  const res = await db.from("team_members").select("id,display_name,active").eq("owns_startups", true).order("display_name");
   if (res.error) throw fail("the team", res.error);
   return ((res.data ?? []) as { id: number; display_name: string; active: boolean }[]).filter((t) => t.active !== false).map((t) => ({ id: t.id, name: t.display_name }));
 }

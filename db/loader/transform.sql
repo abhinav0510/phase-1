@@ -172,10 +172,16 @@ begin
                              when migration.cell(i.cells, 'send_day') ~ '^[1-5]$' then migration.cell(i.cells, 'send_day')::smallint
                              else nullif(array_position(array['mon','tue','wed','thu','fri'],
                                                         left(lower(migration.cell(i.cells, 'send_day')), 3)), 0)::smallint end),
-    lifecycle_status     = coalesce(s.lifecycle_status,
-                             case migration.yes(migration.cell(i.cells, 'active'))
-                               when true then 'active' when false then 'paused' end),
-    pause_reason         = coalesce(s.pause_reason, migration.cell(i.cells, 'pause_reason')),
+    -- The copy decides whether a startup is shared: the workflows read it and CRM edits are written to
+    -- it. "No" does not end onboarding or reopen a closed startup.
+    lifecycle_status     = case
+                             when migration.cell(i.cells, 'active') is null then coalesce(s.lifecycle_status, 'paused')
+                             when migration.yes(migration.cell(i.cells, 'active')) then 'active'
+                             when not migration.yes(migration.cell(i.cells, 'active'))
+                                  and coalesce(s.lifecycle_status, 'active') = 'active' then 'paused'
+                             else s.lifecycle_status end,
+    pause_reason         = coalesce(migration.cell(i.cells, 'pause_reason'),
+                             case when migration.yes(migration.cell(i.cells, 'active')) then null else s.pause_reason end),
     original_amounts     = s.original_amounts || jsonb_strip_nulls(jsonb_build_object(
                              'raise_inr_cr', migration.cell(i.cells, 'raise_inr_cr'),
                              'recommended_raise_cr', migration.cell(i.cells, 'recommended_raise_cr')))

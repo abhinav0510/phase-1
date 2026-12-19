@@ -28,6 +28,8 @@ test.describe("CRM onboarding", () => {
 
     const form = page.locator("[data-onboard-form]");
     await form.getByRole("textbox", { name: /^Startup name/ }).fill("Onboard Demo Labs");
+    // Only people with a sending mailbox can own a startup.
+    await expect(form.getByLabel("Owner on the team").locator("option", { hasText: "Demo Team Lead" })).toHaveCount(0);
     await form.getByLabel("Owner on the team").selectOption({ label: "Owner One" });
     await form.getByRole("textbox", { name: /^Sector As written/ }).fill("SaaS | HR");
     await form.getByRole("textbox", { name: /^Stage As written/ }).fill("Seed");
