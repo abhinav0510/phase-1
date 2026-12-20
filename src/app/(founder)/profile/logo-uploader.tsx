@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, ImagePlus, Loader2, Trash2, UploadCloud } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { reloadWithNotice, takeNotice, unsavedElsewhere } from "@/client/lib/notice-after-reload";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, buttonClass } from "@/client/components/founder/ui";
 import { removeLogo, uploadLogo } from "./actions";
@@ -48,7 +49,11 @@ export function LogoUploader({ currentUrl, startupName }: { currentUrl: string |
   const [pending, startTransition] = useTransition();
   // Until React has taken over the server HTML, picking a file would go nowhere.
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+    const text = takeNotice("logo");
+    if (text) setMsg({ ok: true, text });
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -83,6 +88,19 @@ export function LogoUploader({ currentUrl, startupName }: { currentUrl: string |
     }
   }
 
+  /** Show the change everywhere: reload the page, unless that would lose answers typed below. */
+  async function finish(done: string, shown: string) {
+    if (unsavedElsewhere("logo")) {
+      setMsg({ ok: true, text: `${done} Save your answers below to see the change across your portal.` });
+      router.refresh();
+      return;
+    }
+    reloadWithNotice("logo", `${done} ${shown}`);
+    // Stay busy while the page reloads; if it never does, say how to see the change.
+    await new Promise((resolve) => setTimeout(resolve, 10_000));
+    setMsg({ ok: true, text: `${done} Reload the page to see the change.` });
+  }
+
   function save() {
     if (!preview) return;
     const fd = new FormData();
@@ -91,8 +109,7 @@ export function LogoUploader({ currentUrl, startupName }: { currentUrl: string |
       const r = await uploadLogo(fd);
       if (r.ok) {
         setPreview(null);
-        setMsg({ ok: true, text: "Logo saved. It now appears across your portal." });
-        router.refresh();
+        await finish("Logo saved.", "It now appears across your portal.");
       } else {
         setMsg({ ok: false, text: r.error });
       }
@@ -108,8 +125,7 @@ export function LogoUploader({ currentUrl, startupName }: { currentUrl: string |
       const r = await removeLogo();
       setConfirmRemove(false);
       if (r.ok) {
-        setMsg({ ok: true, text: "Logo removed. Your initials are shown instead." });
-        router.refresh();
+        await finish("Logo removed.", "Your initials are shown instead.");
       } else {
         setMsg({ ok: false, text: r.error });
       }
@@ -120,7 +136,7 @@ export function LogoUploader({ currentUrl, startupName }: { currentUrl: string |
   const busy = pending || preparing;
 
   return (
-    <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+    <div data-unsaved={preview ? "logo" : undefined} className="flex flex-col gap-5 sm:flex-row sm:items-start">
       <div className="relative h-28 w-28 shrink-0">
         <AnimatePresence mode="wait">
           <motion.div

@@ -1,9 +1,10 @@
 "use client";
 
-import { Fragment, useMemo, useState, useTransition } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { CheckCircle2, Save, Send, Sparkles } from "lucide-react";
+import { reloadWithNotice, takeNotice, unsavedElsewhere } from "@/client/lib/notice-after-reload";
 import { cn } from "@/shared/lib/utils";
 import { buttonClass, inputClass } from "@/client/components/founder/ui";
 import {
@@ -48,6 +49,13 @@ export function ProfileForm({
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
+  /** Counts edits, to notice one made while a save was still running. */
+  const edits = useRef(0);
+
+  useEffect(() => {
+    const text = takeNotice("profile");
+    if (text) setMsg({ ok: true, text });
+  }, []);
 
   const progress = useMemo(() => {
     const by = Object.fromEntries(SECTIONS.map((s) => [s.key, { done: 0, total: 0 }])) as Record<
@@ -66,6 +74,7 @@ export function ProfileForm({
   }, [values, record]);
 
   function set(key: string, v: string | string[]) {
+    edits.current++;
     setValues((prev) => ({ ...prev, [key]: v }));
     setDirty(true);
     setMsg(null);
@@ -74,18 +83,28 @@ export function ProfileForm({
   function save(submit: boolean) {
     setMsg(null);
     startTransition(async () => {
+      const saved = edits.current;
       const r = await saveProfile(values, submit);
       if (r.ok) {
-        setDirty(false);
-        setMsg({
-          ok: true,
-          text: submit
-            ? "Sent to the Sidana team. Investors already see these details, and the team will look them over."
-            : !canSubmit
-              ? "Saved and live for investors. Your submission is still with the Sidana team, now with these changes."
-              : "Saved. Investors and the Sidana team now see these details.",
-        });
-        router.refresh();
+        const text = submit
+          ? "Sent to the Sidana team. Investors already see these details, and the team will look them over."
+          : !canSubmit
+            ? "Saved and live for investors. Your submission is still with the Sidana team, now with these changes."
+            : "Saved. Investors and the Sidana team now see these details.";
+        const editedSince = edits.current !== saved;
+        const logoWaiting = unsavedElsewhere("profile");
+        setDirty(editedSince);
+        if (editedSince || logoWaiting) {
+          // A reload would lose what isn't saved yet.
+          setMsg({ ok: true, text: logoWaiting ? `${text} Your new logo isn't saved yet.` : text });
+          router.refresh();
+          return;
+        }
+        // A full reload shows the new status reliably; refreshing in place can stall (see notice-after-reload).
+        reloadWithNotice("profile", text);
+        // Stay busy while the page reloads; if it never does, still say it is saved.
+        await new Promise((resolve) => setTimeout(resolve, 10_000));
+        setMsg({ ok: true, text });
       } else {
         setMsg({ ok: false, text: r.error });
       }
@@ -93,7 +112,7 @@ export function ProfileForm({
   }
 
   return (
-    <div className="space-y-5 pb-28">
+    <div data-unsaved={dirty ? "profile" : undefined} className="space-y-5 pb-28">
       {/* Section jump list with per-section progress */}
       <nav aria-label="Profile sections" className="flex flex-wrap gap-2">
         {SECTIONS.map((s) => {
