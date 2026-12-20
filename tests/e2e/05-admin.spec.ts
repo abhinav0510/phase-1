@@ -26,6 +26,17 @@ test.describe("admin pages", () => {
     });
   }
 
+  test("past meetings are not labelled scheduled, and calls with notes are held", async ({ page }) => {
+    const rows = page.locator("main tbody tr");
+    await page.goto("/admin/meetings?scope=past");
+    await expect(rows.first()).toBeVisible();
+    await expect(page.locator("main tbody")).not.toContainText("scheduled");
+    await expect(rows.filter({ hasText: "past" }).first()).toBeVisible();
+    await expect(rows.filter({ hasText: "Liked the repeat-order numbers" })).toContainText("held");
+    await page.goto("/admin/meetings?scope=upcoming");
+    await expect(rows.first()).toContainText("scheduled");
+  });
+
   test("intro calls have their own tab and show on the calendar, apart from meetings", async ({ page }) => {
     await page.goto("/admin/meetings?scope=intro");
     const rows = page.locator("main tbody tr");

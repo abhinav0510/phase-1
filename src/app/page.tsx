@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { brandFontVars } from "@/client/lib/fonts";
 import { SITE } from "@/client/components/site/site-config";
+import { getInvestorCount } from "@/server/data/public-figures";
 import "./landing.css";
 
 export const metadata: Metadata = {
@@ -28,10 +29,13 @@ export const metadata: Metadata = {
     "Sidana Ventures helps founders scale and raise funds from a network of family offices, angel groups and VCs. Founders follow their raise in the Sidana founder portal.",
 };
 
+// The investor count is read from the database on each visit (cached for ten minutes).
+export const dynamic = "force-dynamic";
+
 // Headline figures. Keep these current: they are the first thing a visitor reads.
-const HERO_STATS = [
+const heroStats = (investors: number | null) => [
   { Icon: Coins, value: "$130M USD", label: "Active fundraise" },
-  { Icon: Users, value: "326", label: "Active investors" },
+  { Icon: Users, value: investors ? investors.toLocaleString("en-IN") : "900+", label: "Active investors" },
   { Icon: Building2, value: "126", label: "Active mandates" },
 ];
 
@@ -114,7 +118,8 @@ const FOUNDER_LINKEDIN = "https://www.linkedin.com/in/rakeshsidana/";
 
 // Public landing page. The portal lives behind /login (founders) and the unlisted
 // /teamonly (Sidana team). Nothing here links to the team sign-in.
-export default function HomePage() {
+export default async function HomePage() {
+  const investors = await getInvestorCount();
   return (
     <div className={`landing ${brandFontVars}`}>
       <header className="top">
@@ -140,7 +145,7 @@ export default function HomePage() {
             </div>
             <div className="hero-side">
               <ul className="hero-stats" aria-label="Sidana Ventures today">
-                {HERO_STATS.map(({ Icon, value, label }) => (
+                {heroStats(investors).map(({ Icon, value, label }) => (
                   <li key={label}>
                     <span className="ic" aria-hidden="true"><Icon /></span>
                     <b>{value}</b>

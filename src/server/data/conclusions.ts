@@ -37,8 +37,9 @@ export async function getConclusionsForMeetings(
     ...((ok(byFf as typeof byMeeting, "meeting_conclusions").data ?? []) as MeetingConclusion[]),
   ];
   for (const m of meetings) {
-    const hit = rows.find((r) => r.meeting_id === m.id) ?? (m.fireflies_id ? rows.find((r) => r.ff_id === m.fireflies_id) : undefined);
-    if (hit?.overview?.trim()) out.set(m.id, { ffId: hit.ff_id, overview: hit.overview.trim(), meetingDate: hit.meeting_date });
+    const withNotes = rows.filter((r) => r.overview?.trim());
+    const hit = withNotes.find((r) => r.meeting_id === m.id) ?? (m.fireflies_id ? withNotes.find((r) => r.ff_id === m.fireflies_id) : undefined);
+    if (hit?.overview) out.set(m.id, { ffId: hit.ff_id, overview: hit.overview.trim(), meetingDate: hit.meeting_date });
   }
   return out;
 }
@@ -54,13 +55,21 @@ export interface LinkMeeting {
   investor_name: string | null;
 }
 
+/** Is this name in the title, as whole words? Mirror of title_names() in db/migrations/0020. */
+export function titleNames(title: string | null | undefined, name: string | null | undefined): boolean {
+  const n = norm((name ?? "").replace(/\s*(\(| - ).*$/, ""));
+  if (n.length < 4 || n.includes("sidana")) return false;
+  return new RegExp(`(?<![a-z0-9])${n.split("").join("[^a-z0-9]*")}(?![a-z0-9])`).test((title ?? "").toLowerCase());
+}
+
 /**
- * TypeScript mirror of link_meeting_conclusions() in MIGRATIONS/016, so the rule
+ * TypeScript mirror of link_meeting_conclusions() in db/migrations/0020, so the rule
  * is unit-tested: fireflies_id first, else the closest meeting within 3 hours
- * whose startup or investor name matches the Fireflies guesses.
+ * whose startup or investor name matches the Fireflies guesses, else a meeting at
+ * the same time that the call's title names.
  */
 export function linkConclusion(
-  c: Pick<MeetingConclusion, "ff_id" | "meeting_date" | "startup_guess" | "investor_guess">,
+  c: Pick<MeetingConclusion, "ff_id" | "meeting_date" | "startup_guess" | "investor_guess"> & { title?: string | null },
   meetings: LinkMeeting[],
 ): number | null {
   const byId = meetings.find((m) => m.fireflies_id && m.fireflies_id === c.ff_id);
@@ -74,5 +83,19 @@ export function linkConclusion(
     .filter((m) => m.scheduled_at && Math.abs(Date.parse(m.scheduled_at) - at) <= window)
     .filter((m) => contains(norm(m.startup_name), sg) || contains(norm(m.investor_name), ig))
     .sort((a, b) => Math.abs(Date.parse(a.scheduled_at!) - at) - Math.abs(Date.parse(b.scheduled_at!) - at));
-  return hits[0]?.id ?? null;
+  if (hits[0]) return hits[0].id;
+
+  if (/internal|rehearsal|dry run|interview/i.test(c.title ?? "")) return null;
+  const named = meetings
+    .filter((m) => m.scheduled_at)
+    .map((m) => ({
+      id: m.id,
+      mins: Math.abs(Date.parse(m.scheduled_at!) - at) / 60_000,
+      startup: titleNames(c.title, m.startup_name),
+      investor: titleNames(c.title, m.investor_name),
+      hasStartup: !!m.startup_name,
+    }))
+    .filter((m) => (m.startup && m.investor && m.mins <= 45) || (m.mins <= 15 && (m.startup || (m.investor && !m.hasStartup))))
+    .sort((a, b) => Number(b.startup && b.investor) - Number(a.startup && a.investor) || a.mins - b.mins || a.id - b.id);
+  return named[0]?.id ?? null;
 }

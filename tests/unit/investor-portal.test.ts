@@ -5,7 +5,7 @@ import { decideInvestor, emailsInCell } from "@/server/auth/investor-access";
 import { safeInvestorNext } from "@/server/auth/origin";
 import { chatRule, istLabel, noticesNeeded } from "@/server/data/chat";
 import { mergePortalMeetings } from "@/server/data/investor/engagement";
-import { linkConclusion } from "@/server/data/conclusions";
+import { linkConclusion, titleNames } from "@/server/data/conclusions";
 import { parseIstSlot } from "@/server/validators/meeting-slot";
 import { allSlots, istToday, slotsFor } from "@/shared/lib/meeting-rules";
 import { validateThesis } from "@/server/validators/thesis";
@@ -231,6 +231,19 @@ describe("Fireflies linking (mirror of link_meeting_conclusions)", () => {
   it("leaves it unlinked otherwise", () => {
     expect(linkConclusion({ ff_id: "x", meeting_date: "2026-11-11T11:00:00Z", startup_guess: "Kiln", investor_guess: null }, meetings)).toBeNull();
     expect(linkConclusion({ ff_id: "x", meeting_date: "2026-11-10T11:00:00Z", startup_guess: "Nobody", investor_guess: "Else" }, meetings)).toBeNull();
+  });
+  it("else by the names in the call's title, at the same time", () => {
+    const call = (title: string, meeting_date: string) => linkConclusion({ ff_id: "x", meeting_date, title, startup_guess: null, investor_guess: null }, meetings);
+    expect(call("Orbit Angels x Kiln Climate | Intro Call", "2026-11-10T11:30:00Z")).toBe(2);
+    expect(call("Asha (KilnClimate) and Sidana Ventures", "2026-11-10T11:05:00Z")).toBe(2);
+    expect(call("Asha (Kiln Climate) and Sidana Ventures", "2026-11-10T11:30:00Z")).toBeNull();
+    expect(call("Orbit Angels and Someone Else", "2026-11-10T11:00:00Z")).toBeNull();
+    expect(call("Kiln Climate (Internal SV Meeting)", "2026-11-10T11:00:00Z")).toBeNull();
+  });
+  it("finds names as whole words only", () => {
+    expect(titleNames("Asha (ZenEdge Ventures) and us", "Zen Edge Ventures")).toBe(true);
+    expect(titleNames("Growth Northfund and us", "Northfund-A")).toBe(false);
+    expect(titleNames("Anyone and Sidana Ventures", "Sidanaventures")).toBe(false);
   });
 });
 

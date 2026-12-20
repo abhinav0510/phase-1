@@ -6,6 +6,7 @@ import { requireAdmin } from "@/server/auth/session";
 import { getMeetingTimes, listIntroCalls, listMeetings, listMeetingsBetween, meetingExtras } from "@/server/data/admin";
 import { COL } from "@/shared/lib/chart-colors";
 import { istToday, longMonthOf } from "@/shared/lib/deal-sharing";
+import { meetingState } from "@/shared/lib/meeting-status";
 import type { IntroCall } from "@/shared/lib/intro-calls";
 import type { Meeting } from "@/shared/types/db";
 import { formatDateTime } from "@/shared/lib/utils";
@@ -38,14 +39,19 @@ async function toItems(rows: Meeting[], now: number): Promise<MeetingItem[]> {
     investor: m.investor_name,
     when: formatDateTime(m.scheduled_at),
     day: m.scheduled_at ? istDay(m.scheduled_at) : null,
-    held: !!m.held,
+    state: meetingState({ at: m.scheduled_at, held: m.held, notes: extras.conclusion.has(m.id) }, now),
     source: m.source,
     portal: extras.portalBooked.has(m.id),
     conclusion: extras.conclusion.get(m.id) ?? null,
-    noConclusion: m.scheduled_at && Date.parse(m.scheduled_at) > now ? "After the call" : "No record yet",
+    noConclusion:
+      m.scheduled_at && Date.parse(m.scheduled_at) > now
+        ? "After the call"
+        : extras.recorded.has(m.id)
+          ? "Recorded, but Fireflies wrote no notes"
+          : "No Fireflies record",
     link: m.meet_link,
     title: m.notes,
-    recorded: !!m.fireflies_id,
+    recorded: extras.recorded.has(m.id),
   }));
 }
 
@@ -185,16 +191,18 @@ async function CalendarView({
   for (let d = first; d < next; d = addDays(d, 1)) days.push(d);
   const lead = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
 
-  const held = (times ?? []).filter((m) => m.scheduled_at).map((m) => ({ day: istDay(m.scheduled_at!), held: !!m.held }));
+  const dated = (times ?? [])
+    .filter((m) => m.scheduled_at)
+    .map((m) => ({ day: istDay(m.scheduled_at!), state: meetingState({ at: m.scheduled_at, held: m.held }, now) }));
   // The buttons stop at the first and last month with a meeting or a coming intro call (this month is always within reach).
-  const months = [...held.map((m) => m.day.slice(0, 7)), ...(introAhead ?? []).map((c) => istDay(c.at).slice(0, 7)), today.slice(0, 7)].sort();
+  const months = [...dated.map((m) => m.day.slice(0, 7)), ...(introAhead ?? []).map((c) => istDay(c.at).slice(0, 7)), today.slice(0, 7)].sort();
   const href = (m: string) => `/admin/meetings?scope=calendar&month=${m}`;
 
   // Seven weeks back, this week, and the two weeks ahead.
   const WEEKS = 10;
   const until = addDays(today, 14);
-  const done = perWeek(held.filter((m) => m.held).map((m) => m.day), WEEKS, until);
-  const open = perWeek(held.filter((m) => !m.held).map((m) => m.day), WEEKS, until);
+  const done = perWeek(dated.filter((m) => m.state === "held" || m.state === "past").map((m) => m.day), WEEKS, until);
+  const open = perWeek(dated.filter((m) => m.state === "scheduled").map((m) => m.day), WEEKS, until);
 
   return (
     <div className="g">
@@ -218,6 +226,7 @@ async function CalendarView({
             <MeetingCalendar days={days} lead={lead} today={today} meetings={items} intros={toIntroItems(intros ?? [], now)} />
             <div className="cal-key">
               <span className="held">Held</span>
+              <span className="past">Past</span>
               <span className="up">Scheduled</span>
               <span className="intro">Intro call</span>
             </div>
@@ -230,7 +239,7 @@ async function CalendarView({
       <ChartCard
         className="c4 max-[1180px]:!col-span-12"
         title="Meetings per week"
-        sub="Held and scheduled, without intro calls. This week is highlighted."
+        sub="Past and scheduled, without cancelled meetings and intro calls. This week is highlighted."
         empty={times ? null : "Couldn't load the meetings. Reload to try again."}
         spec={{
           type: "bars",
@@ -239,15 +248,15 @@ async function CalendarView({
           titles: done.map((w) => `Week of ${fullDay(w.from)}`),
           on: WEEKS - 3,
           series: [
-            { name: "Held", color: COL[2], v: done.map((w) => w.count) },
+            { name: "Past", color: COL[2], v: done.map((w) => w.count) },
             { name: "Scheduled", color: COL[0], v: open.map((w) => w.count) },
           ],
         }}
-        figures={{ head: ["Week of", "Held", "Scheduled"], rows: done.map((w, i) => [w.label, w.count, open[i].count]) }}
+        figures={{ head: ["Week of", "Past", "Scheduled"], rows: done.map((w, i) => [w.label, w.count, open[i].count]) }}
         after={
           <Legend
             items={[
-              { label: "Held", color: COL[2] },
+              { label: "Past", color: COL[2] },
               { label: "Scheduled", color: COL[0] },
             ]}
           />

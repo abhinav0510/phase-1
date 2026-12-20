@@ -6,6 +6,7 @@ import { Kv, Panel } from "@/client/components/admin/ui/kit";
 import { Table, TBody, TD, TH, THead, TR } from "@/client/components/admin/ui/table";
 import { Badge } from "@/client/components/ui/badge";
 import { JoinLink } from "@/client/components/ui/join-link";
+import type { MeetingState } from "@/shared/lib/meeting-status";
 import { cn } from "@/shared/lib/utils";
 
 export interface MeetingItem {
@@ -17,7 +18,7 @@ export interface MeetingItem {
   when: string;
   /** IST day, YYYY-MM-DD. */
   day: string | null;
-  held: boolean;
+  state: MeetingState;
   source: string | null;
   portal: boolean;
   conclusion: string | null;
@@ -43,7 +44,8 @@ export interface IntroItem {
   link: string | null;
 }
 
-const Status = ({ m }: { m: MeetingItem }) => (m.held ? <Badge tone="green">held</Badge> : <Badge tone="blue">scheduled</Badge>);
+const TONE = { held: "green", past: "gray", scheduled: "blue", cancelled: "red" } as const;
+const Status = ({ m }: { m: MeetingItem }) => <Badge tone={TONE[m.state]}>{m.state}</Badge>;
 
 function MeetingDrawer({ m, onClose }: { m: MeetingItem; onClose: () => void }) {
   return (
@@ -250,7 +252,7 @@ export function MeetingCalendar({ days, lead, today, meetings, intros }: { days:
               .map((m) => {
                 const name = `${m.startup ?? "—"} with ${m.investor ?? "—"}, ${m.when}`;
                 return (
-                  <button key={m.id} type="button" className={cn("m", !m.held && "up")} title={name} aria-label={name} aria-haspopup="dialog" onClick={() => setOpen(m)}>
+                  <button key={m.id} type="button" className={cn("m", m.state === "scheduled" && "up", (m.state === "past" || m.state === "cancelled") && "past")} title={name} aria-label={name} aria-haspopup="dialog" onClick={() => setOpen(m)}>
                     {m.startup ?? "—"}
                   </button>
                 );
