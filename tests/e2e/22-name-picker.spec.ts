@@ -79,5 +79,15 @@ test.describe("picking startups and investors by name", () => {
     const row = (await state<{ investor_id: number; startup_id: number; granted_via: string }>("investor_portal_access")).find((r) => r.investor_id === id);
     expect(row).toMatchObject({ startup_id: startup, granted_via: "admin" });
     await expect(grant).toBeDisabled(); // the form is empty again
+
+    // Every save on this page shows its result: revoke, open again, and an extra login email.
+    const shown = page.getByRole("row", { name: /Queue Ventures/ });
+    await shown.getByRole("button", { name: "Revoke" }).click();
+    await expect(shown).toContainText("revoked");
+    await shown.getByRole("button", { name: "Re-open" }).click();
+    await expect(shown.getByRole("button", { name: "Revoke" })).toBeVisible();
+    await shown.getByLabel("Extra login email").fill("partner@queue-ventures.test");
+    await shown.getByRole("button", { name: "Add" }).click();
+    await expect(shown.getByRole("button", { name: "Remove partner@queue-ventures.test" })).toBeVisible();
   });
 });
