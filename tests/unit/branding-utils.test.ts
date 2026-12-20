@@ -44,6 +44,8 @@ describe("number and date formats", () => {
   it("shows a dash for missing dates", () => {
     expect(formatDate(null)).toBe("—");
     expect(formatDateTime(undefined)).toBe("—");
+    // Indian time, whatever clock the server runs on.
+    expect(formatDateTime("2026-12-21T20:30:00+00:00")).toMatch(/^22 Dec 2026, 02:00\s?am$/i);
     expect(formatDate("2026-09-04")).toContain("2026");
   });
   it("builds initials", () => {

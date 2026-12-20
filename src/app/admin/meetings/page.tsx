@@ -3,20 +3,22 @@ import { ChartCard } from "@/client/components/admin/charts/chart";
 import { Legend } from "@/client/components/admin/charts/marks";
 import { Empty, PageHead, Panel } from "@/client/components/admin/ui/kit";
 import { requireAdmin } from "@/server/auth/session";
-import { getMeetingTimes, listMeetings, listMeetingsBetween, meetingExtras } from "@/server/data/admin";
+import { getMeetingTimes, listIntroCalls, listMeetings, listMeetingsBetween, meetingExtras } from "@/server/data/admin";
 import { COL } from "@/shared/lib/chart-colors";
 import { istToday, longMonthOf } from "@/shared/lib/deal-sharing";
+import type { IntroCall } from "@/shared/lib/intro-calls";
 import type { Meeting } from "@/shared/types/db";
 import { formatDateTime } from "@/shared/lib/utils";
-import { MeetingCalendar, MeetingTable, type MeetingItem } from "./_components/meeting-views";
+import { type IntroItem, IntroTable, MeetingCalendar, MeetingTable, type MeetingItem } from "./_components/meeting-views";
 
 export const dynamic = "force-dynamic";
 
-type Scope = "upcoming" | "past" | "all" | "calendar";
+type Scope = "upcoming" | "past" | "all" | "intro" | "calendar";
 const TABS: { key: Scope; label: string }[] = [
   { key: "upcoming", label: "Upcoming" },
   { key: "past", label: "Past" },
   { key: "all", label: "All" },
+  { key: "intro", label: "Intro calls" },
   { key: "calendar", label: "Calendar" },
 ];
 
@@ -47,6 +49,9 @@ async function toItems(rows: Meeting[], now: number): Promise<MeetingItem[]> {
   }));
 }
 
+const toIntroItems = (calls: IntroCall[], now: number): IntroItem[] =>
+  calls.map(({ at, ...c }) => ({ ...c, when: formatDateTime(at), day: istDay(at), past: Date.parse(at) < now }));
+
 export default async function AdminMeetings({
   searchParams,
 }: {
@@ -56,12 +61,13 @@ export default async function AdminMeetings({
   const sp = await searchParams;
   const scope = TABS.find((t) => t.key === sp.scope)?.key ?? "upcoming";
   const now = Date.now();
-  const times = await getMeetingTimes();
+  const [times, introAhead] = await Promise.all([getMeetingTimes(), listIntroCalls({ from: new Date(now).toISOString() })]);
 
   const upcoming = times?.filter((m) => m.scheduled_at && Date.parse(m.scheduled_at) >= now).length;
   const counts: Partial<Record<Scope, number>> = times
     ? { upcoming, past: times.filter((m) => m.scheduled_at && Date.parse(m.scheduled_at) < now).length, all: times.length }
     : {};
+  if (introAhead) counts.intro = introAhead.length;
 
   return (
     <>
@@ -75,7 +81,9 @@ export default async function AdminMeetings({
         ))}
       </nav>
       {scope === "calendar" ? (
-        <CalendarView month={sp.month} now={now} times={times} />
+        <CalendarView month={sp.month} now={now} times={times} introAhead={introAhead} />
+      ) : scope === "intro" ? (
+        <IntroView past={sp.when === "past"} page={Number(sp.page ?? "1") || 1} now={now} ahead={introAhead} />
       ) : (
         <ListView scope={scope} page={Number(sp.page ?? "1") || 1} now={now} />
       )}
@@ -110,20 +118,67 @@ async function ListView({ scope, page, now }: { scope: "upcoming" | "past" | "al
   );
 }
 
+/** Calls with people who aren't in our startup or investor lists yet. */
+async function IntroView({ past, page: asked, now, ahead }: { past: boolean; page: number; now: number; ahead: IntroCall[] | null }) {
+  const pageSize = 25;
+  const calls = past ? (await listIntroCalls({ to: new Date(now).toISOString() }))?.reverse() : ahead;
+  const totalPages = Math.max(1, Math.ceil((calls?.length ?? 0) / pageSize));
+  const page = Math.min(Math.max(1, asked), totalPages);
+  const href = (p: number) => `/admin/meetings?scope=intro${past ? "&when=past" : ""}&page=${p}`;
+  return (
+    <Panel>
+      <p className="sub mb-3">Calls with companies or people who are not in the startup or investor lists yet, from the team calendars. They are not counted as meetings.</p>
+      <div className="filters">
+        <div className="seg" role="group" aria-label="Which intro calls">
+          <a className={past ? "seg-a" : "seg-a on"} aria-current={past ? undefined : "true"} href="/admin/meetings?scope=intro">
+            Upcoming
+          </a>
+          <a className={past ? "seg-a on" : "seg-a"} aria-current={past ? "true" : undefined} href="/admin/meetings?scope=intro&when=past">
+            Past
+          </a>
+        </div>
+        {calls ? <span className="n">{calls.length.toLocaleString("en-IN")} intro calls</span> : null}
+      </div>
+      {!calls ? (
+        <Empty title="Couldn't load the intro calls" message="Reload to try again." />
+      ) : calls.length === 0 ? (
+        <Empty title={past ? "No past intro calls" : "No upcoming intro calls"} />
+      ) : (
+        <IntroTable rows={toIntroItems(calls.slice((page - 1) * pageSize, page * pageSize), now)} />
+      )}
+      <div className="pg">
+        <span>
+          Page {page} of {totalPages}
+        </span>
+        <PageLink href={href(page - 1)} disabled={page <= 1}>
+          Previous
+        </PageLink>
+        <PageLink href={href(page + 1)} disabled={page >= totalPages}>
+          Next
+        </PageLink>
+      </div>
+    </Panel>
+  );
+}
+
 async function CalendarView({
   month: asked,
   now,
   times,
+  introAhead,
 }: {
   month?: string;
   now: number;
   times: { scheduled_at: string | null; held: boolean | null }[] | null;
+  introAhead: IntroCall[] | null;
 }) {
   const today = istToday(now);
   const month = asked && /^20\d\d-(0[1-9]|1[0-2])$/.test(asked) ? asked : today.slice(0, 7);
   const first = `${month}-01`;
   const next = `${shiftMonth(month, 1)}-01`;
-  const meetings = await listMeetingsBetween(new Date(`${first}T00:00:00+05:30`).toISOString(), new Date(`${next}T00:00:00+05:30`).toISOString());
+  const from = new Date(`${first}T00:00:00+05:30`).toISOString();
+  const to = new Date(`${next}T00:00:00+05:30`).toISOString();
+  const [meetings, intros] = await Promise.all([listMeetingsBetween(from, to), listIntroCalls({ from, to })]);
   const items = meetings && (await toItems(meetings, now));
 
   const days: string[] = [];
@@ -131,8 +186,8 @@ async function CalendarView({
   const lead = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
 
   const held = (times ?? []).filter((m) => m.scheduled_at).map((m) => ({ day: istDay(m.scheduled_at!), held: !!m.held }));
-  // The buttons stop at the first and last month with a meeting (this month is always within reach).
-  const months = [...held.map((m) => m.day.slice(0, 7)), today.slice(0, 7)].sort();
+  // The buttons stop at the first and last month with a meeting or a coming intro call (this month is always within reach).
+  const months = [...held.map((m) => m.day.slice(0, 7)), ...(introAhead ?? []).map((c) => istDay(c.at).slice(0, 7)), today.slice(0, 7)].sort();
   const href = (m: string) => `/admin/meetings?scope=calendar&month=${m}`;
 
   // Seven weeks back, this week, and the two weeks ahead.
@@ -146,7 +201,7 @@ async function CalendarView({
       <Panel
         className="c8"
         title={longMonthOf(month)}
-        sub="Click a meeting to read more"
+        sub="Click a meeting or an intro call to read more"
         right={
           <div className="row">
             <PageLink href={href(shiftMonth(month, -1))} disabled={!!times && month <= months[0]}>
@@ -159,7 +214,15 @@ async function CalendarView({
         }
       >
         {items ? (
-          <MeetingCalendar days={days} lead={lead} today={today} meetings={items} />
+          <>
+            <MeetingCalendar days={days} lead={lead} today={today} meetings={items} intros={toIntroItems(intros ?? [], now)} />
+            <div className="cal-key">
+              <span className="held">Held</span>
+              <span className="up">Scheduled</span>
+              <span className="intro">Intro call</span>
+            </div>
+            {intros ? null : <p className="sub">Couldn&apos;t load the intro calls. Reload to try again.</p>}
+          </>
         ) : (
           <Empty title="Couldn't load the meetings" message="Reload to try again." />
         )}
@@ -167,7 +230,7 @@ async function CalendarView({
       <ChartCard
         className="c4 max-[1180px]:!col-span-12"
         title="Meetings per week"
-        sub="Held and scheduled. This week is highlighted."
+        sub="Held and scheduled, without intro calls. This week is highlighted."
         empty={times ? null : "Couldn't load the meetings. Reload to try again."}
         spec={{
           type: "bars",

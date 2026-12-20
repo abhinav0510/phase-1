@@ -29,6 +29,7 @@ export function formatDate(d: string | null | undefined): string {
   });
 }
 
+/** Always Indian time: the server itself runs on UTC. */
 export function formatDateTime(d: string | null | undefined): string {
   if (!d) return "—";
   const date = new Date(d);
@@ -39,6 +40,7 @@ export function formatDateTime(d: string | null | undefined): string {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "Asia/Kolkata",
   });
 }
 

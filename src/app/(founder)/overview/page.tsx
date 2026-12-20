@@ -236,9 +236,9 @@ export default async function Overview() {
                     return (
                       <li key={m.id} className="flex items-center gap-3 rounded-2xl px-3 py-2.5 transition hover:bg-canvas">
                         <div className="w-14 shrink-0 text-xs font-semibold text-tide">
-                          {d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                          {d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}
                           <div className="text-[10px] font-normal text-navy-400">
-                            {d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}
+                            {d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: "Asia/Kolkata" })}
                           </div>
                         </div>
                         <Avatar name={m.investor_name} size="sm" />

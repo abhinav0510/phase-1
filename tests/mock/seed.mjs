@@ -289,9 +289,17 @@ function buildBaseSeed() {
         { id: 90002, startup_id: null, investor_id: null, thread_id: "demo-thread-9001", sent_at: iso(-3), mailbox: "demo-sender@sidanaventures.com", from_email: "partner@demo-capital.test",
           reply_kind: "interested", subject: "Re: Demo Alpha Foods | Packaged food", snippet: "Interesting. Can you share the data room?", reply_gist: "Wants the data room" },
       ],
+      // The team calendar copy. The first two are intro calls; the rest must never show as one.
+      cal_events: [
+        { ical_uid: "cal-intro-soon", summary: "Asha (Demo Newco) and Sidana Ventures", start_at: iso(5, 12), status: "confirmed", meet_link: "https://meet.example.test/intro", attendees: "demo-sender@sidanaventures.com,asha@demo-newco.test" },
+        { ical_uid: "cal-intro-past", summary: "Demo Oldco and Sidana Ventures LLP", start_at: iso(-6), status: "confirmed", meet_link: null, attendees: "demo-sender@sidanaventures.com,hello@demo-oldco.test,cfo@demo-oldco.test" },
+        { ical_uid: "cal-internal", summary: "Demo team plan (internal)", start_at: iso(5, 13), status: "confirmed", meet_link: null, attendees: "demo-sender@sidanaventures.com,guest@demo-newco.test" },
+        { ical_uid: "cal-team-only", summary: "Demo desk review", start_at: iso(5, 14), status: "confirmed", meet_link: null, attendees: "demo-sender@sidanaventures.com" },
+        { ical_uid: "cal-known-meeting", summary: "Demo Alpha Foods <> Demo Capital | Sidana Ventures", start_at: iso(5), status: "confirmed", meet_link: null, attendees: "demo-sender@sidanaventures.com,partner@demo-capital.test" },
+      ],
       meetings: [
         // Upcoming, with a join link.
-        meeting(1, STARTUP.alpha, "Demo Alpha Foods <> Demo Capital | Sidana Ventures", iso(5), { investor_id: INVESTOR.capital, meet_link: "https://meet.example.test/abc" }),
+        meeting(1, STARTUP.alpha, "Demo Alpha Foods <> Demo Capital | Sidana Ventures", iso(5), { investor_id: INVESTOR.capital, meet_link: "https://meet.example.test/abc", ical_uid: "cal-known-meeting" }),
         // The same meeting stored twice: one named, one not.
         meeting(2, STARTUP.alpha, "Demo Alpha Foods <> Twice Saved Ventures and Sidana Ventures", iso(-10), { investor_id: INVESTOR.capital, investor_name: "Demo Capital" }),
         meeting(3, STARTUP.alpha, "Demo Alpha Foods <> Twice Saved Ventures and Sidana Ventures", iso(-10), { investor_id: INVESTOR.capital }),
