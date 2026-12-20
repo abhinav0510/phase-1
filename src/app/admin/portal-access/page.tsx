@@ -8,6 +8,7 @@ import { listNames, listPortalAccess, listUnlinkedConclusions, listUnresolvedEng
 import { formatDateTime } from "@/shared/lib/utils";
 import { addLoginEmail, grantAccess, linkConclusion, removeLoginEmail, revokeAccess } from "./actions";
 import { GrantForm } from "./grant-form";
+import { SaveForm } from "./save-form";
 
 export const dynamic = "force-dynamic";
 
@@ -100,16 +101,16 @@ export default async function AdminPortalAccess() {
               r.first_signin_at ? formatDateTime(r.first_signin_at) : null,
               <div key="e" className="space-y-1">
                 {(r.login_emails ?? []).map((e) => (
-                  <form key={e} action={removeLoginEmail} className="flex items-center gap-2 whitespace-nowrap text-[13.5px]">
+                  <SaveForm key={e} action={removeLoginEmail} className="flex items-center gap-2 whitespace-nowrap text-[13.5px]">
                     <input type="hidden" name="investorId" value={r.investor_id} />
                     <input type="hidden" name="email" value={e} />
                     {e}
                     <button type="submit" className="bad hover:underline" aria-label={`Remove ${e}`}>
                       remove
                     </button>
-                  </form>
+                  </SaveForm>
                 ))}
-                <form action={addLoginEmail} className="flex gap-1.5">
+                <SaveForm action={addLoginEmail} className="flex gap-1.5">
                   <input type="hidden" name="investorId" value={r.investor_id} />
                   <input
                     name="email"
@@ -121,24 +122,24 @@ export default async function AdminPortalAccess() {
                   <button type="submit" className="btn s">
                     Add
                   </button>
-                </form>
+                </SaveForm>
               </div>,
               r.revoked_at ? (
-                <form key="a" action={grantAccess} className="flex items-center gap-2">
+                <SaveForm key="a" action={grantAccess} className="flex items-center gap-2">
                   <input type="hidden" name="investorId" value={r.investor_id} />
                   <Badge tone="red">revoked</Badge>
                   <button type="submit" className="btn s">
                     Re-open
                   </button>
-                </form>
+                </SaveForm>
               ) : (
-                <form key="a" action={revokeAccess} className="flex items-center gap-2">
+                <SaveForm key="a" action={revokeAccess} className="flex items-center gap-2">
                   <input type="hidden" name="investorId" value={r.investor_id} />
                   <Badge tone="green">open</Badge>
                   <button type="submit" className="btn s r">
                     Revoke
                   </button>
-                </form>
+                </SaveForm>
               ),
             ],
           }))}
@@ -211,7 +212,7 @@ export default async function AdminPortalAccess() {
             <span key="o" className="line-clamp-3 min-w-[220px]" title={c.overview ?? undefined}>
               {c.overview ?? "—"}
             </span>,
-            <form key="l" action={linkConclusion} className="flex gap-1.5">
+            <SaveForm key="l" action={linkConclusion} className="flex gap-1.5">
               <input type="hidden" name="ffId" value={c.ff_id} />
               <input
                 name="meetingId"
@@ -223,7 +224,7 @@ export default async function AdminPortalAccess() {
               <button type="submit" className="btn s">
                 Link
               </button>
-            </form>,
+            </SaveForm>,
           ],
         }))}
         empty={<b>Every Fireflies record is linked</b>}

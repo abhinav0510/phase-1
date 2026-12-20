@@ -394,7 +394,6 @@ test.describe("founder conclusions and admin visibility (2.10, 2.11)", () => {
     await admin.getByRole("row", { name: /Northbridge Demo Fund/ }).getByRole("button", { name: "Revoke" }).click();
     expect((await posted).status()).toBe(200);
     expect((await state("investor_portal_access")).find((r: any) => r.investor_id === NORTHBRIDGE).revoked_at).toBeTruthy();
-    await admin.reload();
     await expect(admin.getByRole("row", { name: /Northbridge Demo Fund/ }).getByText("revoked")).toBeVisible();
 
     await googleSignIn(page, GOOGLE.investor);

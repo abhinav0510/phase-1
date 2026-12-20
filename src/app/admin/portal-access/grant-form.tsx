@@ -4,20 +4,14 @@ import { KeyRound } from "lucide-react";
 import { useState } from "react";
 import { NamePicker, type NameOption } from "@/client/components/admin/ui/name-picker";
 import { grantAccess } from "./actions";
+import { SaveForm } from "./save-form";
 
 /** Grant access by hand: the investor and the startup are picked by name; the form sends their ids. */
 export function GrantForm({ investors, startups }: { investors: NameOption[] | null; startups: NameOption[] | null }) {
   const [investor, setInvestor] = useState<string[]>([]);
   const [startup, setStartup] = useState<string[]>([]);
   return (
-    <form
-      data-grant-form
-      action={async (data) => {
-        await grantAccess(data);
-        setInvestor([]);
-        setStartup([]);
-      }}
-    >
+    <SaveForm data-grant-form action={grantAccess}>
       <div className="form">
         <div>
           <p className="mb-1 text-sm font-medium">Investor</p>
@@ -34,6 +28,6 @@ export function GrantForm({ investors, startups }: { investors: NameOption[] | n
         <KeyRound className="ic" aria-hidden />
         Grant access
       </button>
-    </form>
+    </SaveForm>
   );
 }
