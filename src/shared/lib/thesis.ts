@@ -1,4 +1,4 @@
-import { INR_PER_USD } from "@/shared/lib/currency";
+import { INR_PER_USD, inUnit } from "@/shared/lib/currency";
 import type { Startup, StartupStatus } from "@/shared/types/db";
 import { ANY_SECTOR, SECTOR_GROUPS, SECTORS, STAGES, sectorLabel, stageLabel } from "@/shared/lib/sector-taxonomy";
 
@@ -78,8 +78,8 @@ export interface MatchResult<S extends MatchStartup = MatchStartup> {
 export function toCr(amount: number | null | undefined, currency: string | null | undefined): number | null {
   if (amount == null || !Number.isFinite(Number(amount))) return null;
   const cur = (currency ?? "INR").toUpperCase();
-  if (cur === "INR") return Number(amount);
-  if (cur === "USD") return (Number(amount) * 1e6 * INR_PER_USD) / 1e7;
+  if (cur === "INR") return inUnit(Number(amount), cur);
+  if (cur === "USD") return (inUnit(Number(amount), cur) * 1e6 * INR_PER_USD) / 1e7;
   return null;
 }
 

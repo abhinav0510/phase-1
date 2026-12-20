@@ -1,4 +1,4 @@
-import { INR_PER_USD } from "@/shared/lib/currency";
+import { INR_PER_USD, asLakh, inUnit } from "@/shared/lib/currency";
 import { SECTORS, STAGES, stageLabel } from "@/shared/lib/sector-taxonomy";
 import type { Startup } from "@/shared/types/db";
 
@@ -78,7 +78,7 @@ export function parseRaise(text: string | null | undefined): { currency: "INR" |
   const usd = t.match(/(?:US\$|USD|\$)\s*(\d+(?:\.\d+)?)\s*(m|mn|million|k|thousand)?\b/i);
   if (usd) {
     const unit = usd[2] ? USD_UNIT[usd[2].toLowerCase()] : 1;
-    return { currency: "USD", amount: Math.round(Number(usd[1]) * unit * 1000) / 1000 };
+    return { currency: "USD", amount: inUnit(Math.round(Number(usd[1]) * unit * 1000) / 1000, "USD") };
   }
   const inr = t.match(/(\d+(?:\.\d+)?)\s*(cr|crores?|l|lakhs?|lacs?|k)\b/i);
   if (inr) return { currency: "INR", amount: Math.round(Number(inr[1]) * UNIT[inr[2].toLowerCase()] * 10000) / 10000 };
@@ -88,7 +88,8 @@ export function parseRaise(text: string | null | undefined): { currency: "INR" |
 /** A raise in ₹ Cr, whatever currency it was given in. */
 export function raiseCr(r: { currency: "INR" | "USD"; amount: number } | null): number | null {
   if (!r) return null;
-  return r.currency === "INR" ? r.amount : Math.round(((r.amount * 1e6 * INR_PER_USD) / 1e7) * 100) / 100;
+  const amount = inUnit(r.amount, r.currency);
+  return r.currency === "INR" ? amount : Math.round(((amount * 1e6 * INR_PER_USD) / 1e7) * 100) / 100;
 }
 
 type Resolvable = Pick<
@@ -112,7 +113,7 @@ export function resolveStartup<S extends Resolvable>(
   // Revenue: uploaded figures, else the founder's ARR answer, else Sidana's record.
   // A founder answer that just confirms the record keeps Sidana's note beside it.
   const up = facts ? uploadsArrL(facts.months) : null;
-  const typed = filled(a.revenue_inr_l) && Number.isFinite(Number(a.revenue_inr_l)) ? Number(a.revenue_inr_l) : null;
+  const typed = filled(a.revenue_inr_l) && Number.isFinite(Number(a.revenue_inr_l)) ? asLakh(Number(a.revenue_inr_l)) : null;
   let arr: ResolvedFacts["arr"];
   if (up) {
     out.revenue_inr_l = up.value as S["revenue_inr_l"];

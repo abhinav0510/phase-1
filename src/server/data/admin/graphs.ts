@@ -1,9 +1,10 @@
 import "server-only";
 
 import { createAdminClient } from "@/server/integrations/supabase/admin";
-import { getAllFounderFacts } from "@/server/data/startup-facts";
+import { getAllFounderFacts, getSidanaCodes } from "@/server/data/startup-facts";
 import { dailyWork, openDeals, ownerWeek, replyShare } from "@/server/data/v1/graphs";
 import { istToday } from "@/shared/lib/deal-sharing";
+import { sectorGroup, stageLabel } from "@/shared/lib/sector-taxonomy";
 import { parseRaise, raiseCr, resolveStartup } from "@/shared/lib/startup-facts";
 import type { Startup } from "@/shared/types/db";
 import { readAll } from "./deal-sharing";
@@ -91,7 +92,9 @@ export async function getMeetingTimes(): Promise<{ scheduled_at: string | null; 
 export interface StartupFigure {
   id: number;
   name: string | null;
+  /** The group its first matching sector belongs to ("Health"), not the typed text: that differs for nearly every startup. */
   sector: string | null;
+  /** Its matching stage, by name. */
   stage: string | null;
   bucket: string | null;
   /** The raise in ₹ crore. */
@@ -100,10 +103,10 @@ export interface StartupFigure {
   revenue_cr: number | null;
 }
 
-/** Every startup's raise, revenue, sector and stage, with the founder's own values first, like the list. */
+/** Every startup's raise, revenue, main sector and stage, with the founder's own values first. */
 export async function getStartupFigures(): Promise<StartupFigure[] | null> {
   const admin = createAdminClient();
-  const [{ rows, error }, facts] = await Promise.all([
+  const [{ rows, error }, facts, codes] = await Promise.all([
     readAll<Startup>(
       () => admin.from("startups").select("id", { count: "exact", head: true }),
       (a, b) =>
@@ -114,17 +117,18 @@ export async function getStartupFigures(): Promise<StartupFigure[] | null> {
           .range(a, b),
     ),
     getAllFounderFacts(),
+    getSidanaCodes(),
   ]);
   if (error) return null;
   return rows.map((row) => {
-    const s = resolveStartup(row, facts.get(row.id) ?? null);
+    const s = resolveStartup(row, facts.get(row.id) ?? null, codes(row.id, row.name));
     const raise =
       s.ask_amount != null ? raiseCr({ currency: s.ask_currency === "USD" ? "USD" : "INR", amount: Number(s.ask_amount) }) : (s.ask_current_cr ?? raiseCr(parseRaise(s.ask_as_written)));
     return {
       id: s.id,
       name: s.name,
-      sector: s.sector,
-      stage: s.stage,
+      sector: s.facts.sectorCodes.map(sectorGroup).find(Boolean) ?? null,
+      stage: s.facts.stageCode ? stageLabel(s.facts.stageCode) : null,
       bucket: s.bucket,
       raise_cr: raise == null ? null : Number(raise),
       revenue_cr: s.revenue_inr_l == null ? null : Number(s.revenue_inr_l) / 100,
