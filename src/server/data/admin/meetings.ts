@@ -2,6 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/server/integrations/supabase/admin";
 import type { Meeting } from "@/shared/types/db";
+import { readAll } from "./deal-sharing";
 
 export function flattenMeetingJoins(row: any): Meeting {
   const { startup, investor, ...rest } = row;
@@ -60,4 +61,22 @@ export async function listMeetings(params: {
   q = q.range(from, to);
   const { data, count: c } = await q;
   return { rows: ((data ?? []) as any[]).map(flattenMeetingJoins), total: c ?? 0 };
+}
+
+/** Every meeting from one moment up to another, earliest first (the calendar). Null when the read failed. */
+export async function listMeetingsBetween(fromIso: string, toIso: string): Promise<Meeting[] | null> {
+  const admin = createAdminClient();
+  const { rows, error } = await readAll<any>(
+    () => admin.from("meetings").select("id", { count: "exact", head: true }).gte("scheduled_at", fromIso).lt("scheduled_at", toIso),
+    (a, b) =>
+      admin
+        .from("meetings")
+        .select("*, startup:startups(name), investor:investors(name)")
+        .gte("scheduled_at", fromIso)
+        .lt("scheduled_at", toIso)
+        .order("scheduled_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(a, b),
+  );
+  return error ? null : rows.map(flattenMeetingJoins);
 }

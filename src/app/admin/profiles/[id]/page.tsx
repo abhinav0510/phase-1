@@ -1,13 +1,13 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import { Card, CardHeader, CardBody } from "@/client/components/admin/ui/card";
+import { Ring } from "@/client/components/admin/charts/marks";
+import { MisFiles } from "@/client/components/admin/mis-files";
+import { ProfileAnswers } from "@/client/components/admin/profile-answers";
+import { Note, PageHead, Panel } from "@/client/components/admin/ui/kit";
+import { Tabs } from "@/client/components/admin/ui/tabs";
 import { Badge } from "@/client/components/ui/badge";
 import { requireAdmin } from "@/server/auth/session";
 import { getProfileForReview } from "@/server/data/admin";
 import { listMisFiles } from "@/server/data/mis";
-import { MisFiles } from "@/client/components/admin/mis-files";
-import { ProfileAnswers } from "@/client/components/admin/profile-answers";
 import { profileProgress } from "@/shared/lib/profile-fields";
 import { formatDateTime } from "@/shared/lib/utils";
 import { PROFILE_STATUS_META } from "../status";
@@ -31,62 +31,54 @@ export default async function AdminProfileReview({
   const progress = profileProgress(startup, profile.answers);
 
   return (
-    <div className="space-y-5">
-      <Link
-        href="/admin/profiles"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-navy-600 hover:text-navy-900"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        All profile reviews
-      </Link>
-
-      <Card>
-        <CardBody className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-semibold text-navy-900">
-                {startup?.name ?? `Startup #${startupId}`}
-              </h2>
-              <Badge tone={meta.tone}>{meta.label}</Badge>
-            </div>
-            <p className="mt-1 text-xs text-navy-500">
-              Submitted {formatDateTime(profile.submitted_at)} · last updated{" "}
-              {formatDateTime(profile.updated_at)} · {progress.done} of {progress.total} details complete
-              {profile.reviewed_at
-                ? ` · last reviewed ${formatDateTime(profile.reviewed_at)} by ${profile.reviewed_by_email ?? "team"}`
-                : ""}
-            </p>
-            {profile.review_note ? (
-              <p className="mt-2 text-xs text-navy-600">Last note: “{profile.review_note}”</p>
-            ) : null}
-          </div>
-          <Link
-            href={`/admin/startups/${startupId}`}
-            className="text-xs font-semibold text-navy-700 hover:underline"
-          >
+    <>
+      <PageHead
+        back={{ href: "/admin/profiles", label: "All profile reviews" }}
+        title={startup?.name ?? `Startup #${startupId}`}
+        badges={<Badge tone={meta.tone}>{meta.label}</Badge>}
+        sub={
+          <>
+            Submitted {formatDateTime(profile.submitted_at)} · last updated {formatDateTime(profile.updated_at)} · {progress.done} of {progress.total} details
+            complete
+            {profile.reviewed_at ? ` · last reviewed ${formatDateTime(profile.reviewed_at)} by ${profile.reviewed_by_email ?? "team"}` : ""}
+          </>
+        }
+        actions={
+          <a href={`/admin/startups/${startupId}`} className="btn">
             Open startup record
-          </Link>
-        </CardBody>
-      </Card>
-
-      <ProfileAnswers startup={startup} answers={profile.answers} />
-
-      <Card>
-        <CardHeader title="MIS from the founder" subtitle="Uploaded from Complete Profile. These don't wait for review." />
-        <CardBody>
-          <MisFiles files={mis.files} ready={mis.ready} />
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader
-          title="Decision"
-          subtitle="Approving keeps this as the founder's reviewed profile. It does not change the startup record or the Pilot sheet."
-        />
-        <CardBody>
-          <ReviewActions startupId={startupId} status={profile.status} />
-        </CardBody>
-      </Card>
-    </div>
+          </a>
+        }
+      />
+      <div className="g">
+        <div className="c8">
+          <Tabs
+            label="Profile review"
+            items={[
+              { key: "answers", label: "Answers", count: progress.done, content: <ProfileAnswers startup={startup} answers={profile.answers} /> },
+              {
+                key: "mis",
+                label: "MIS from the founder",
+                count: mis.files.length,
+                content: (
+                  <Panel title="MIS from the founder" sub="Uploaded from Complete Profile. These don't wait for review.">
+                    <MisFiles files={mis.files} ready={mis.ready} />
+                  </Panel>
+                ),
+              },
+            ]}
+          />
+        </div>
+        <div className="c4 max-[1180px]:!col-span-12 min-[1181px]:sticky min-[1181px]:top-[76px]">
+          <Panel
+            title="Decision"
+            sub="Approving keeps this as the founder's reviewed profile. It does not change the startup record or the Pilot sheet."
+            right={<Ring pct={progress.pct} text={`${progress.done}/${progress.total}`} size={64} />}
+          >
+            {profile.review_note ? <Note tone="warn">Last note: “{profile.review_note}”</Note> : null}
+            <ReviewActions startupId={startupId} status={profile.status} />
+          </Panel>
+        </div>
+      </div>
+    </>
   );
 }

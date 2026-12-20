@@ -48,7 +48,7 @@ select pg_temp.check((select count(*) from sheet.changes) = 0, 'no copy loaded: 
 -- 2. A made-up copy.
 insert into sheet.tabs (name, headers) values
   ('CONFIG',            array['setting','value','note']),
-  ('STARTUPS',          array['startup','owner','active','pause_reason']),
+  ('STARTUPS',          array['startup','owner','active','pause_reason','deck_link','memo_html','brief_html','brief_noraise_html']),
   ('INVESTORS',         array['investor','contact_person','do_not_contact']),
   ('INVESTOR_CRITERIA', array['investor','status']),
   ('PIPELINE',          array['deal_id','startup','next_action','next_due','pause','notes']);
@@ -97,6 +97,45 @@ select pg_temp.must_fail(format($q$select crm_update_startup(%L, %s, 1, '{"lifec
   (select ed from t), (select sid2 from t)), 'not_in_sheet');
 select pg_temp.check((select lifecycle_status is distinct from 'paused' from startups where id = (select sid2 from t)),
   'a refused edit leaves the database unchanged');
+
+-- 4b. The pitch deck link: the sheet copy, the portals' copy and the email text change together.
+create function pg_temp.deck(p_version int, p_link text) returns jsonb language sql as $$
+  select crm_update_startup((select ed from t), (select sid from t), p_version, jsonb_build_object('deck_link', p_link)) $$;
+delete from startup_decks where startup_id = (select sid from t);
+insert into startup_decks (startup_id, sheet_name, deck_link, resolved_url, drive_file_id, link_kind)
+  select sid, 'Test Startup One', 'https://short.test/old', 'https://drive.google.com/file/d/OLDFILEID_123-4/view', 'OLDFILEID_123-4', 'google' from t;
+update sheet.rows set cells = cells || jsonb_build_object(
+  'deck_link', 'https://short.test/old',
+  'memo_html', '<p>No deck here. <a href="https://short.test/older">Other</a> <a href="https://short.test/old.pdf">File</a></p>',
+  'brief_html', '<a href="https://short.test/old">https://short.test/old</a>. Copy: https://drive.google.com/file/d/OLDFILEID_123-4/view?usp=sharing&amp;x=1',
+  'brief_noraise_html', 'Deck: https://short.test/old&nbsp;<br>https://short.test/old.')
+ where tab = 'STARTUPS' and row_no = 2;
+select pg_temp.check((pg_temp.deck(4, '  https://drive.google.com/file/d/NEWFILEID_567-8/view?a=1&b=2 ') ->> 'email_text_differs') = 'false', 'deck link saved');
+select pg_temp.check(pg_temp.cell('STARTUPS', 2, 'deck_link') = 'https://drive.google.com/file/d/NEWFILEID_567-8/view?a=1&b=2', 'deck link in the copy, trimmed');
+select pg_temp.check(pg_temp.cell('STARTUPS', 2, 'brief_html') = replace('<a href="N">N</a>. Copy: N', 'N', 'https://drive.google.com/file/d/NEWFILEID_567-8/view?a=1&amp;b=2'),
+  'brief: the typed link and the long link to the same file are replaced');
+select pg_temp.check(pg_temp.cell('STARTUPS', 2, 'brief_noraise_html') = replace('Deck: N&nbsp;<br>N.', 'N', 'https://drive.google.com/file/d/NEWFILEID_567-8/view?a=1&amp;b=2'),
+  'brief: text around the link is kept');
+select pg_temp.check(pg_temp.cell('STARTUPS', 2, 'memo_html') like '%short.test/older"%short.test/old.pdf"%', 'longer links that start the same are left alone');
+select pg_temp.check((select deck_link like '%NEWFILEID%' and resolved_url = deck_link and drive_file_id = 'NEWFILEID_567-8' and link_kind = 'google'
+                        from startup_decks where startup_id = (select sid from t)), 'the portals'' copy changed too');
+select pg_temp.check((select version from startups where id = (select sid from t)) = 5, 'a deck-only change raises the version');
+select pg_temp.check((select count(*) = 1 and bool_and(changed_by = 'user:' || (select ed from t) and old_row ->> 'deck_link' = 'https://short.test/old')
+                        from audit_log where table_name = 'startups' and new_row ->> 'deck_link' like '%NEWFILEID%' and new_row ->> 'name' is null), 'one history entry, with the person and the old link');
+select pg_temp.check((pg_temp.deck(5, 'https://short.test/next') ->> 'email_text_differs') = 'false'
+                     and pg_temp.cell('STARTUPS', 2, 'brief_html') = replace('<a href="N">N</a>. Copy: N', 'N', 'https://short.test/next'), 'a link with & is found again and replaced');
+select pg_temp.check((select resolved_url is null and drive_file_id is null and link_kind = 'external' from startup_decks where startup_id = (select sid from t)),
+  'a short link waits for the hourly sync');
+update sheet.rows set cells = cells || '{"brief_html": "Deck: https://elsewhere.test/a"}' where tab = 'STARTUPS' and row_no = 2;
+select pg_temp.check((pg_temp.deck(6, 'https://short.test/last') ->> 'email_text_differs') = 'true', 'email text with another link is reported');
+select pg_temp.must_fail('select pg_temp.deck(6, ''https://short.test/x'')', 'conflict');
+select pg_temp.must_fail(format('select pg_temp.deck(7, %L)', v), 'invalid')
+  from unnest(array['', 'drive.google.com/x', 'javascript:alert(1)', 'https://a.test/x" onclick="y', 'https://a.test/two words', 'https://a.test/<b>', 'https://a.test/oldhttps://a.test/new']) v;
+select pg_temp.must_fail(format($q$select crm_update_startup(%L, %s, 1, '{"deck_link": "https://short.test/x"}')$q$,
+  (select ed from t), (select sid2 from t)), 'not_in_sheet');
+select pg_temp.check(not exists (select 1 from startup_decks where startup_id = (select sid2 from t) and deck_link = 'https://short.test/x'), 'a refused deck change saves nothing');
+select pg_temp.check(not has_function_privilege('service_role', 'crm_set_deck_link(bigint,text,text)', 'execute')
+                     and not has_function_privilege('anon', 'crm_update_startup(uuid,bigint,int,jsonb)', 'execute'), 'the deck change only runs through crm_update_startup');
 
 -- 5. Investors → INVESTORS and INVESTOR_CRITERIA.
 select crm_update_investor((select ed from t), (select iid from t), 1, '{"do_not_contact": true, "contact_person": "B Person"}');

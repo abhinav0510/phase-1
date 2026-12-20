@@ -98,6 +98,7 @@ test.describe("announcements", () => {
   test("publish, reaches founders, then deactivate and delete", async ({ page }) => {
     await asTeam(page);
     await page.goto("/admin/announcements");
+    await page.getByRole("tab", { name: "New announcement" }).click();
     await page.getByPlaceholder(/New: weekly reports/).fill("Automated test notice");
     await page.getByPlaceholder(/What changed/).fill("Notice body for the test");
     await page.getByRole("button", { name: "Publish announcement" }).click();
@@ -129,6 +130,7 @@ test.describe("announcements", () => {
   test("a title and message are required", async ({ page }) => {
     await asTeam(page);
     await page.goto("/admin/announcements");
+    await page.getByRole("tab", { name: "New announcement" }).click();
     const publish = page.getByRole("button", { name: "Publish announcement" });
     await expect(publish).toBeDisabled();
     await page.getByPlaceholder(/New: weekly reports/).fill("Only a title");
@@ -198,7 +200,7 @@ test.describe("email startups", () => {
     await asTeam(page);
     await compose(page, "Automated selected mail");
     await page.getByLabel(/Choose startups/).check();
-    await page.getByPlaceholder("Search startups…").fill("Beta");
+    await page.locator("main").getByPlaceholder("Search startups…").fill("Beta");
     await page.getByRole("button", { name: "Select shown" }).click();
     await page.getByPlaceholder(/founder@startup.com/).fill("not-an-address");
     await expect(page.locator("body")).toContainText(/not-an-address|valid/i);
@@ -227,8 +229,9 @@ test.describe("email startups", () => {
   test("Sync now calls the contacts workflow and reports the result", async ({ page }) => {
     await asTeam(page);
     await page.goto("/admin/notifications");
+    await page.getByRole("tab", { name: /Contacts/ }).click();
     await page.getByRole("button", { name: "Sync now" }).click();
-    await expect(page.getByText(/Synced|matched|emails/i).first()).toBeVisible();
+    await expect(page.getByText(/^Synced: /)).toBeVisible();
     await expect.poll(async () => (await webhooks()).some((w) => w.kind === "contacts-sync" && w.body.secret === "test-webhook-secret")).toBe(true);
   });
 });

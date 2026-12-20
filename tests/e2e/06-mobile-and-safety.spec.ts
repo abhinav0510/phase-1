@@ -40,8 +40,10 @@ test.describe("on a phone", () => {
     });
   }
 
-  test("the team can move between pages with the phone nav", async ({ page }) => {
+  test("the team can move between pages with the phone menu", async ({ page }) => {
     await asTeam(page);
+    await expect(page.locator('nav a[href="/admin/startups"]')).toBeHidden();
+    await page.getByRole("button", { name: "Open the menu" }).click();
     await page.locator('nav a[href="/admin/startups"]:visible').first().click();
     await expect(page).toHaveURL(/\/admin\/startups/);
   });

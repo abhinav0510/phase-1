@@ -33,6 +33,9 @@ test.describe("CRM deals (team only, read-only)", () => {
     await expect(panel.locator("[data-deal-badges]")).toContainText("interested");
     await expect(panel).toContainText("Send the data room link");
     await expect(panel.locator("[data-panel-timeline]")).toContainText("Investor replied");
+    // The panel is on screen before the page's scripts have loaded. It listens for Escape from the moment
+    // it locks the page behind it, so wait for that (a slow CI machine pressed the key too early).
+    await expect(page.locator("body")).toHaveCSS("overflow", "hidden");
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await expect(page).not.toHaveURL(/open=/);

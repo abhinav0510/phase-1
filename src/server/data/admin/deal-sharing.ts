@@ -42,7 +42,7 @@ type Res = PromiseLike<{ data: unknown; error: { code?: string; message: string 
  * Read every row of a query: count first, then fetch all pages at once (PostgREST returns
  * at most 1000 rows per request). Rows come back in the query's order.
  */
-async function readAll<T>(count: () => Res, page: (from: number, to: number) => Res) {
+export async function readAll<T>(count: () => Res, page: (from: number, to: number) => Res) {
   const head = await count();
   if (head.error) return { rows: [] as T[], error: head.error };
   const total = head.count ?? 0;

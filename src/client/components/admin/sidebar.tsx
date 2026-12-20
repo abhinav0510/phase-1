@@ -1,32 +1,35 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  LayoutDashboard,
-  Building2,
-  Wallet,
-  Target,
-  Users,
-  HandCoins,
-  CalendarClock,
-  FileText,
+  Activity,
   BarChart3,
-  Settings,
-  UserCircle,
-  Handshake,
+  Building2,
+  CalendarClock,
   ClipboardList,
   FileBarChart,
+  FileText,
+  HandCoins,
+  Handshake,
+  KanbanSquare,
+  KeyRound,
+  LayoutDashboard,
+  Loader2,
   Mail,
   Megaphone,
   MessageSquare,
-  Activity,
-  Loader2,
-  KanbanSquare,
-  type LucideIcon, Send } from "lucide-react";
-import { cn } from "@/shared/lib/utils";
-import type { NavItem, NavIcon } from "@/client/components/layout/nav";
+  Send,
+  Settings,
+  Target,
+  UserCircle,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import type { NavGroup, NavIcon } from "@/client/components/layout/nav";
 import { SignOutButton } from "@/client/components/layout/signout-button";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
@@ -50,6 +53,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   announce: Megaphone,
   chat: MessageSquare,
   activity: Activity,
+  access: KeyRound,
 };
 
 export function isNavActive(pathname: string, href: string) {
@@ -58,15 +62,17 @@ export function isNavActive(pathname: string, href: string) {
   return pathname.startsWith(href + "/");
 }
 
-function Tooltip({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 whitespace-nowrap rounded-lg bg-navy-900 px-2.5 py-1.5 text-xs font-medium text-white opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
-      {children}
-    </span>
-  );
-}
-
-export function AdminSidebar({ items }: { items: NavItem[] }) {
+/** The grouped menu on the left. On a phone it slides in over the page. */
+export function AdminSidebar({
+  menu,
+  counts,
+  onNavigate,
+}: {
+  menu: NavGroup[];
+  /** Work waiting, by menu link. */
+  counts: Record<string, number>;
+  onNavigate: () => void;
+}) {
   const pathname = usePathname();
   const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
 
@@ -75,72 +81,46 @@ export function AdminSidebar({ items }: { items: NavItem[] }) {
   }, [pathname]);
 
   return (
-    <aside className="relative z-30 mb-4 ml-4 hidden w-[68px] shrink-0 flex-col items-center rounded-[22px] bg-navy-950 py-3 text-navy-100 md:flex">
-      <nav className="flex flex-col items-center gap-1.5">
-        {items.map((item) => {
-          const active = isNavActive(pathname, item.href);
-          const loading = navigatingTo === item.href;
-          const Icon = ICONS[item.icon];
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-label={item.label}
-              aria-current={active ? "page" : undefined}
-              onClick={() => {
-                if (!active) setNavigatingTo(item.href);
-              }}
-              className={cn(
-                "group relative flex h-10 w-10 items-center justify-center rounded-xl",
-                "transition-all duration-150 active:scale-95",
-                active
-                  ? "bg-white text-navy-950 shadow-md shadow-black/30"
-                  : "text-navy-300 hover:bg-white/10 hover:text-white",
-                loading && !active && "bg-white/10 text-white",
-              )}
-            >
-              {loading ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 1.75} />
-              )}
-              <Tooltip>{item.label}</Tooltip>
-            </Link>
-          );
-        })}
+    <aside id="side">
+      <div className="brand">
+        <span>
+          <Image src="/images/logo-icon.png" alt="" width={26} height={26} priority />
+        </span>
+        <div>
+          <b>Sidana Ventures</b>
+          <small>Admin Panel</small>
+        </div>
+      </div>
+      <nav aria-label="Admin menu">
+        {menu.map((group) => (
+          <div key={group.label}>
+            <h2>{group.label}</h2>
+            {group.items.map((item) => {
+              const active = isNavActive(pathname, item.href);
+              const Icon = navigatingTo === item.href ? Loader2 : ICONS[item.icon];
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => {
+                    if (pathname !== item.href) setNavigatingTo(item.href);
+                    onNavigate();
+                  }}
+                  className={active ? "ni on" : "ni"}
+                >
+                  <Icon className={navigatingTo === item.href ? "ic spin" : "ic"} aria-hidden />
+                  {item.label}
+                  {counts[item.href] ? <b>{counts[item.href].toLocaleString("en-IN")}</b> : null}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
-
-      <div className="flex-1" />
-
-      <SignOutButton variant="sidebar" />
+      <div className="signout">
+        <SignOutButton variant="nav" />
+      </div>
     </aside>
-  );
-}
-
-/** Horizontal pill nav for small screens, where the icon rail is hidden. */
-export function AdminMobileNav({ items }: { items: NavItem[] }) {
-  const pathname = usePathname();
-  return (
-    <nav className="scroll-thin flex gap-1.5 overflow-x-auto px-4 pb-3 md:hidden">
-      {items.map((item) => {
-        const active = isNavActive(pathname, item.href);
-        const Icon = ICONS[item.icon];
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={cn(
-              "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition",
-              active
-                ? "bg-navy-950 text-white"
-                : "bg-navy-50 text-navy-600 hover:bg-navy-100",
-            )}
-          >
-            <Icon className="h-3.5 w-3.5" />
-            {item.label}
-          </Link>
-        );
-      })}
-    </nav>
   );
 }

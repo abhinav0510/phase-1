@@ -22,6 +22,11 @@ const rest = (path: string, init: RequestInit = {}) =>
 const tiles = (page: any) => page.locator("[data-totals]");
 const TILE: Record<string, string> = { "Deals shared": "shares", Responses: "responses", "Interested / meeting": "interested", Passed: "passed" };
 const tile = (page: any, label: string) => page.locator(`[data-tile="${TILE[label]}"]`);
+/** The tile has this name and exactly this number. */
+async function expectTile(page: any, label: string, value: number) {
+  await expect(tile(page, label).locator(".l")).toHaveText(label);
+  await expect(tile(page, label).locator(".v")).toHaveText(String(value));
+}
 
 test.describe("deal sharing", () => {
   test("the dashboard card shows today's deals shared and opens the page", async ({ page }) => {
@@ -36,7 +41,7 @@ test.describe("deal sharing", () => {
     await page.goto("/admin/deal-sharing");
     await expect(page.locator("main")).toContainText("Deal sharing");
     // The page and the card agree.
-    await expect(tile(page, "Deals shared")).toContainText(/^3Deals shared/);
+    await expectTile(page, "Deals shared", 3);
   });
 
   test("today lists each deal once, with the investor's response, and explains repeat rows", async ({ page }) => {
@@ -45,8 +50,8 @@ test.describe("deal sharing", () => {
     await expect(page.locator("[data-sync-status]")).toContainText("Synced from the PIPELINE tab");
     await expect(page.locator("[data-sync-status]")).toContainText("10 sheet rows");
     await expect(tile(page, "Deals shared")).toContainText("5 sheet rows (some shared again)");
-    await expect(tile(page, "Responses")).toContainText(/^2Responses/);
-    await expect(tile(page, "Passed")).toContainText(/^1Passed/);
+    await expectTile(page, "Responses", 2);
+    await expectTile(page, "Passed", 1);
 
     const table = page.locator("[data-shares-table]");
     await expect(table.locator("tbody tr")).toHaveCount(3);
@@ -83,10 +88,9 @@ test.describe("deal sharing", () => {
     await page.goto("/admin/deal-sharing");
     await settle(page);
     await page.getByLabel("Pick a day").fill("2026-09-14");
-    await page.getByRole("button", { name: "Show day" }).click();
     await expect(page).toHaveURL(/period=day&date=2026-09-14/);
     await expect(page.locator("main")).toContainText("Deals shared on 14 September 2026");
-    await expect(tile(page, "Deals shared")).toContainText(/^2Deals shared/);
+    await expectTile(page, "Deals shared", 2);
     const table = page.locator("[data-shares-table]");
     await expect(table.locator("tbody tr")).toHaveCount(2);
     await expect(table.locator("tbody tr", { hasText: "Peak XV" })).toContainText("Passed");
@@ -98,12 +102,12 @@ test.describe("deal sharing", () => {
     await page.goto("/admin/deal-sharing");
     await settle(page);
     await page.getByLabel("Pick a month").fill("2026-09");
-    await page.getByRole("button", { name: "Show month" }).click();
     await expect(page).toHaveURL(/period=pickmonth&month=2026-09/);
     await expect(page.locator("[data-totals]")).toContainText("September 2026");
-    await expect(tile(page, "Deals shared")).toContainText(/^5Deals shared/);
-    await expect(page.locator("[data-daily-chart] .recharts-wrapper")).toBeVisible();
+    await expectTile(page, "Deals shared", 5);
     await expect(page.locator("[data-shares-table] tbody tr")).toHaveCount(5);
+    await page.getByRole("tab", { name: "Graphs" }).click();
+    await expect(page.locator('[data-daily-chart] [data-chart="bars"] svg')).toBeVisible();
     // Each day of the chart links to that day.
     const day = page.locator('[data-daily-chart] a[href="/admin/deal-sharing?period=day&date=2026-09-14"]');
     await expect(day).toHaveText("14 Sep: 2");
@@ -117,7 +121,7 @@ test.describe("deal sharing", () => {
       await page.goto(`/admin/deal-sharing?period=${period}`);
       const bars = await page.locator("[data-daily-chart] li a").allTextContents();
       const sum = bars.reduce((a, t) => a + Number(t.split(": ")[1]), 0);
-      await expect(tile(page, "Deals shared")).toContainText(new RegExp(`^${sum}Deals shared`));
+      await expectTile(page, "Deals shared", sum);
       await expect(page.locator("[data-shares-table] tbody tr")).toHaveCount(sum);
     }
   });
@@ -139,7 +143,7 @@ test.describe("deal sharing", () => {
     await page.goto("/admin/deal-sharing");
     await expect(page.locator("[data-sync-status]")).toContainText("The latest sync failed: Could not read the PIPELINE tab");
     // The figures still come from the last good sync.
-    await expect(tile(page, "Deals shared")).toContainText(/^3Deals shared/);
+    await expectTile(page, "Deals shared", 3);
     await rest("pipeline_sync_runs?id=eq.99", { method: "DELETE" });
 
     await failTable("pipeline_deals", true);
@@ -149,6 +153,7 @@ test.describe("deal sharing", () => {
       await expect(page.locator("[data-totals]")).toHaveCount(0);
       await page.goto("/admin");
       await expect(page.locator("[data-deals-today]")).toContainText("—");
+      await expect(page.locator("[data-deals-today]")).toContainText("PIPELINE sync not set up");
     } finally {
       await failTable("pipeline_deals", false);
     }

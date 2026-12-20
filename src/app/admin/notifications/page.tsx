@@ -1,25 +1,18 @@
-import Link from "next/link";
-import { Mail, Building2, RefreshCw } from "lucide-react";
+import { Building2, Mail, RefreshCw } from "lucide-react";
+import { shortDay } from "@/client/components/admin/charts/build";
+import { ChartCard } from "@/client/components/admin/charts/chart";
+import { Legend, Ring } from "@/client/components/admin/charts/marks";
+import { Empty, PageHead, Panel, StatTile } from "@/client/components/admin/ui/kit";
+import { LiveTable } from "@/client/components/admin/ui/live-table";
+import { Tabs } from "@/client/components/admin/ui/tabs";
 import { requireAdmin } from "@/server/auth/session";
-import { StatCard, Card, CardHeader, CardBody } from "@/client/components/admin/ui/card";
-import {
-  Table,
-  THead,
-  TH,
-  TBody,
-  TR,
-  TD,
-  EmptyState,
-} from "@/client/components/admin/ui/table";
-import {
-  getLastContactSync,
-  getStartupRecipients,
-  listBroadcasts,
-} from "@/server/data/notifications";
+import { getLastContactSync, getStartupRecipients, listBroadcasts } from "@/server/data/notifications";
+import { COL } from "@/shared/lib/chart-colors";
+import { istToday } from "@/shared/lib/deal-sharing";
 import { formatDateTime } from "@/shared/lib/utils";
 import { BroadcastComposer } from "./composer";
-import { SyncContactsButton } from "./sync-button";
 import { AUDIENCE_LABEL, BroadcastStatusBadge } from "./status";
+import { SyncContactsButton } from "./sync-button";
 
 export const dynamic = "force-dynamic";
 
@@ -33,132 +26,162 @@ export default async function AdminNotifications() {
   const reachable = recipients.filter((r) => r.emails.length);
   const missing = recipients.filter((r) => !r.emails.length);
   const totalEmails = reachable.reduce((n, r) => n + r.emails.length, 0);
+  const reachPct = recipients.length ? Math.round((reachable.length / recipients.length) * 100) : 0;
   // The sheet can list the same startup twice; show each name once.
   const unmatchedNames = Array.from(new Set((lastSync?.unmatched ?? []).map((u) => u.name)));
+  const [syncDay, syncTime] = lastSync ? formatDateTime(lastSync.ran_at).split(", ") : [];
 
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard
+  const oldestFirst = [...broadcasts].reverse();
+  const outcome = [
+    { label: "Delivered", color: COL[2] },
+    { label: "Failed", color: COL[4] },
+  ];
+
+  const sent = (
+    <div className="g">
+      <Panel className="c8" title="Recent broadcasts" sub="Every email sent from this panel, with delivery status">
+        <LiveTable
+          columns={[
+            { label: "Subject", sort: true },
+            { label: "Audience", sort: true },
+            { label: "Delivered" },
+            { label: "Status", sort: true },
+            { label: "Sent", sort: true, className: "nw1" },
+          ]}
+          rows={broadcasts.map((b) => ({
+            key: String(b.id),
+            href: `/admin/notifications/${b.id}`,
+            sort: [b.subject, AUDIENCE_LABEL[b.audience], null, b.status, b.created_at],
+            cells: [
+              <a key="s" className="nm block min-w-[180px] [overflow-wrap:anywhere]" href={`/admin/notifications/${b.id}`}>
+                {b.subject}
+              </a>,
+              AUDIENCE_LABEL[b.audience],
+              <span key="d" className="whitespace-nowrap">
+                {b.sent_count}/{b.recipient_count}
+                {b.failed_count ? <span className="bad"> · {b.failed_count} failed</span> : null}
+              </span>,
+              <BroadcastStatusBadge key="b" status={b.status} />,
+              formatDateTime(b.created_at),
+            ],
+          }))}
+          empty={
+            <>
+              <b>No emails sent yet</b>
+              Broadcasts and test copies you send appear here with per-startup delivery status.
+            </>
+          }
+        />
+      </Panel>
+      <ChartCard
+        className="c4 max-[1180px]:!col-span-12"
+        title="Delivered and failed"
+        sub="Emails per broadcast, oldest first"
+        spec={{
+          type: "bars",
+          h: 240,
+          x: oldestFirst.map((b) => shortDay(istToday(Date.parse(b.created_at)))),
+          titles: oldestFirst.map((b) => b.subject),
+          hrefs: oldestFirst.map((b) => `/admin/notifications/${b.id}`),
+          series: [
+            { name: "Delivered", color: COL[2], v: oldestFirst.map((b) => b.sent_count) },
+            { name: "Failed", color: COL[4], v: oldestFirst.map((b) => b.failed_count) },
+          ],
+        }}
+        figures={{ head: ["Broadcast", "Delivered", "Failed"], rows: broadcasts.map((b) => [b.subject, b.sent_count, b.failed_count]) }}
+        after={broadcasts.length ? <Legend items={outcome} /> : null}
+        empty={broadcasts.length ? null : "No emails sent yet"}
+      />
+    </div>
+  );
+
+  const contacts = (
+    <>
+      <div className="tiles">
+        <StatTile
           label="Startups reachable by email"
           value={`${reachable.length} / ${recipients.length}`}
-          hint={missing.length ? `${missing.length} without an email on file` : "Every startup has an email"}
-          icon={<Building2 className="h-5 w-5" />}
-          accent
+          detail={missing.length ? `${missing.length} without an email on file` : "Every startup has an email"}
+          icon={<Building2 className="ic" aria-hidden />}
+          extra={recipients.length ? <Ring pct={reachPct} text={`${reachPct}%`} size={54} /> : null}
         />
-        <StatCard
+        <StatTile
           label="Email addresses on file"
           value={totalEmails}
-          hint="From the Founders Info sheet"
-          icon={<Mail className="h-5 w-5" />}
+          detail="From the Founders Info sheet"
+          icon={<Mail className="ic" aria-hidden />}
         />
-        <StatCard
+        <StatTile
           label="Contacts last synced"
-          value={lastSync ? formatDateTime(lastSync.ran_at) : "Never"}
-          hint={lastSync ? `${lastSync.trigger ?? "sync"} · runs hourly` : "Run a sync below"}
-          icon={<RefreshCw className="h-5 w-5" />}
+          value={lastSync ? (syncTime ?? syncDay) : "Never"}
+          detail={lastSync ? `${syncTime ? `${syncDay} · ` : ""}${lastSync.trigger ?? "sync"} · runs hourly` : "Run a sync below"}
+          icon={<RefreshCw className="ic" aria-hidden />}
         />
       </div>
-
-      <BroadcastComposer
-        startups={recipients.map((r) => ({
-          id: r.id,
-          name: r.name,
-          emails: r.emails,
-          founderName: r.founderName,
-        }))}
-        adminEmail={session.email}
-      />
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
-          <CardHeader title="Recent broadcasts" subtitle="Every email sent from this panel, with delivery status" />
-          <CardBody className="p-0">
-            {broadcasts.length === 0 ? (
-              <div className="p-5">
-                <EmptyState
-                  title="No emails sent yet"
-                  message="Broadcasts and test copies you send appear here with per-startup delivery status."
-                />
-              </div>
-            ) : (
-              <Table>
-                <THead>
-                  <tr>
-                    <TH>Subject</TH>
-                    <TH>Audience</TH>
-                    <TH>Delivered</TH>
-                    <TH>Status</TH>
-                    <TH>Sent</TH>
-                  </tr>
-                </THead>
-                <TBody>
-                  {broadcasts.map((b) => (
-                    <TR key={b.id}>
-                      <TD className="max-w-[260px] truncate">
-                        <Link
-                          href={`/admin/notifications/${b.id}`}
-                          className="font-medium text-navy-800 hover:underline"
-                        >
-                          {b.subject}
-                        </Link>
-                      </TD>
-                      <TD className="text-navy-500">{AUDIENCE_LABEL[b.audience]}</TD>
-                      <TD className="text-navy-500">
-                        {b.sent_count}/{b.recipient_count}
-                        {b.failed_count ? <span className="text-red-600"> · {b.failed_count} failed</span> : null}
-                      </TD>
-                      <TD>
-                        <BroadcastStatusBadge status={b.status} />
-                      </TD>
-                      <TD className="text-navy-500">{formatDateTime(b.created_at)}</TD>
-                    </TR>
-                  ))}
-                </TBody>
-              </Table>
-            )}
-          </CardBody>
-        </Card>
-
-        <Card>
-          <CardHeader title="Contacts" subtitle="Mirrored hourly from the Founders Info sheet" />
-          <CardBody className="space-y-4 text-sm">
-            <SyncContactsButton />
-            <div>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-navy-400">
-                Startups without an email ({missing.length})
-              </p>
-              {missing.length ? (
-                <ul className="space-y-0.5 text-navy-700">
-                  {missing.map((m) => (
-                    <li key={m.id}>
-                      <Link href={`/admin/startups/${m.id}`} className="hover:underline">
-                        {m.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-navy-400">None — every platform startup is reachable.</p>
-              )}
-              <p className="mt-2 text-xs text-navy-400">
-                Add their emails to the Founders Info tab of the book; they are picked up on the next sync.
-              </p>
-            </div>
-            {unmatchedNames.length ? (
-              <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-navy-400">
-                  Sheet startups not on the platform ({unmatchedNames.length})
-                </p>
-                <p className="text-xs leading-relaxed text-navy-500">{unmatchedNames.join(", ")}</p>
-                <p className="mt-1 text-xs text-navy-400">
-                  Not included in &ldquo;All platform startups&rdquo;. Reach them via &ldquo;Also send to&rdquo;.
-                </p>
-              </div>
-            ) : null}
-          </CardBody>
-        </Card>
+      <div className="g">
+        <Panel
+          className={unmatchedNames.length ? "c6" : "c12"}
+          title={`Startups without an email (${missing.length})`}
+          sub="Add their emails to the Founders Info tab of the book; they are picked up on the next sync."
+          right={<SyncContactsButton />}
+        >
+          {missing.length ? (
+            <ul className="gap-x-6 sm:columns-2">
+              {missing.map((m) => (
+                <li key={m.id} className="break-inside-avoid py-1">
+                  <a className="nm" href={`/admin/startups/${m.id}`}>
+                    {m.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty title="None — every platform startup is reachable." />
+          )}
+        </Panel>
+        {unmatchedNames.length ? (
+          <Panel
+            className="c6"
+            title={`Sheet startups not on the platform (${unmatchedNames.length})`}
+            sub={
+              <>
+                Not included in &ldquo;All platform startups&rdquo;. Reach them via &ldquo;Also send to&rdquo;.
+              </>
+            }
+          >
+            <ul className="row">
+              {unmatchedNames.map((name) => (
+                <li key={name} className="b !whitespace-normal">
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        ) : null}
       </div>
-    </div>
+    </>
+  );
+
+  return (
+    <>
+      <PageHead title="Email startups" sub="Contacts are mirrored hourly from the Founders Info sheet." />
+      <Tabs
+        label="Email startups"
+        items={[
+          {
+            key: "compose",
+            label: "Compose",
+            content: (
+              <BroadcastComposer
+                startups={recipients.map((r) => ({ id: r.id, name: r.name, emails: r.emails, founderName: r.founderName }))}
+                adminEmail={session.email}
+              />
+            ),
+          },
+          { key: "sent", label: "Recent broadcasts", count: broadcasts.length, content: sent },
+          { key: "contacts", label: "Contacts", count: reachable.length, content: contacts },
+        ]}
+      />
+    </>
   );
 }

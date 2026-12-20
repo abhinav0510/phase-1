@@ -2,8 +2,8 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, FlaskConical, Search, Send, X } from "lucide-react";
-import { Card, CardHeader, CardBody } from "@/client/components/admin/ui/card";
+import { AlertTriangle, FlaskConical, Plus, Search, Send, X } from "lucide-react";
+import { Note, Panel } from "@/client/components/admin/ui/kit";
 import {
   cleanSubject,
   parseEmailList,
@@ -164,310 +164,213 @@ export function BroadcastComposer({
     });
   }
 
+  const pl = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
+
   return (
-    <Card>
-      <CardHeader
-        title="Email startups"
-        subtitle={`Sent from ${SENDER} · one email per startup to every address on file`}
-      />
-      <CardBody>
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          {/* ------------------------------ Compose ------------------------------ */}
-          <div className="space-y-5">
-            <fieldset className="space-y-2">
-              <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-navy-400">
-                Recipients
-              </legend>
-              <label className="flex cursor-pointer items-center gap-2 text-sm text-navy-800">
-                <input
-                  type="radio"
-                  name="mode"
-                  checked={mode === "all"}
-                  onChange={() => setMode("all")}
-                />
-                All platform startups{" "}
-                <span className="text-navy-400">({reachableCount} with an email on file)</span>
+    <>
+      <div className="g">
+        <Panel className="c7" title="Write the email" sub={`Sent from ${SENDER} · one email per startup to every address on file`}>
+          <fieldset>
+            <legend className="h3 !mt-0">Recipients</legend>
+            <div className="row !gap-x-5">
+              <label className="row cursor-pointer">
+                <input type="radio" name="mode" checked={mode === "all"} onChange={() => setMode("all")} />
+                All platform startups <span className="sub">({reachableCount} with an email on file)</span>
               </label>
-              <label className="flex cursor-pointer items-center gap-2 text-sm text-navy-800">
-                <input
-                  type="radio"
-                  name="mode"
-                  checked={mode === "selected"}
-                  onChange={() => setMode("selected")}
-                />
+              <label className="row cursor-pointer">
+                <input type="radio" name="mode" checked={mode === "selected"} onChange={() => setMode("selected")} />
                 Choose startups
-                {mode === "selected" ? (
-                  <span className="text-navy-400">({selected.size} selected)</span>
-                ) : null}
+                {mode === "selected" ? <span className="sub">({selected.size} selected)</span> : null}
               </label>
+            </div>
 
-              {mode === "selected" ? (
-                <div className="rounded-lg border border-navy-100">
-                  <div className="flex items-center gap-2 border-b border-navy-100 px-3 py-2">
-                    <Search className="h-4 w-4 text-navy-400" />
-                    <input
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Search startups…"
-                      className="w-full bg-transparent text-sm outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={selectVisible}
-                      className="whitespace-nowrap text-xs font-medium text-navy-600 hover:underline"
-                    >
-                      Select shown
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelected(new Set())}
-                      className="whitespace-nowrap text-xs font-medium text-navy-600 hover:underline"
-                    >
-                      Clear
-                    </button>
-                  </div>
-                  <ul className="scroll-thin max-h-64 divide-y divide-navy-50 overflow-y-auto">
-                    {visible.map((s) => {
-                      const has = s.emails.length > 0;
-                      return (
-                        <li key={s.id}>
-                          <label
-                            className={`flex items-center gap-3 px-3 py-2 text-sm ${
-                              has ? "cursor-pointer hover:bg-navy-50/60" : "cursor-not-allowed opacity-50"
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              disabled={!has}
-                              checked={selected.has(s.id)}
-                              onChange={() => toggle(s.id)}
-                            />
-                            <span className="font-medium text-navy-800">{s.name}</span>
-                            <span className="ml-auto truncate text-xs text-navy-400">
-                              {has ? `${s.emails.length} email${s.emails.length === 1 ? "" : "s"}` : "no email on file"}
-                            </span>
-                          </label>
-                        </li>
-                      );
-                    })}
-                    {!visible.length ? (
-                      <li className="px-3 py-4 text-center text-sm text-navy-400">No startups match.</li>
-                    ) : null}
-                  </ul>
+            {mode === "selected" ? (
+              <div className="mt-3">
+                <div className="filters !mb-2">
+                  <span className="q">
+                    <Search className="ic" aria-hidden />
+                    <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search startups…" />
+                  </span>
+                  <button type="button" className="btn s" onClick={selectVisible}>
+                    Select shown
+                  </button>
+                  <button type="button" className="btn s" onClick={() => setSelected(new Set())}>
+                    Clear
+                  </button>
                 </div>
-              ) : null}
-            </fieldset>
+                <div className="pick">
+                  {visible.map((s) => {
+                    const has = s.emails.length > 0;
+                    return (
+                      <label key={s.id} className={has ? "cursor-pointer" : "cursor-not-allowed opacity-60"}>
+                        <input type="checkbox" disabled={!has} checked={selected.has(s.id)} onChange={() => toggle(s.id)} />
+                        {s.name}
+                        <small>{has ? `${s.emails.length} ${pl(s.emails.length, "email")}` : "no email on file"}</small>
+                      </label>
+                    );
+                  })}
+                  {!visible.length ? <p className="empty">No startups match.</p> : null}
+                </div>
+              </div>
+            ) : null}
+          </fieldset>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-navy-400">
-                Also send to <span className="font-normal normal-case">(optional, comma-separated)</span>
-              </label>
+          <div className="form mt-4">
+            <label className="f w">
+              Also send to (optional, comma-separated)
               <textarea
                 value={extra}
                 onChange={(e) => setExtra(e.target.value)}
                 rows={2}
                 placeholder="founder@startup.com, another@company.com"
-                className="w-full rounded-lg border border-navy-200 px-3 py-2 text-sm outline-none focus:border-navy-500"
+                className="!min-h-[62px]"
               />
-              {parsedExtra.invalid.length ? (
-                <p className="mt-1 text-xs text-red-600">
-                  Not valid: {parsedExtra.invalid.join(", ")}
-                </p>
-              ) : null}
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-navy-400">
-                Subject
-              </label>
+              {parsedExtra.invalid.length ? <small className="!text-[#96253f]">Not valid: {parsedExtra.invalid.join(", ")}</small> : null}
+            </label>
+            <label className="f w">
+              Subject
               <input
                 value={subject}
                 onChange={(e) => setSubject(e.target.value.slice(0, 200))}
                 placeholder="e.g. Platform update: your new founder dashboard"
-                className="w-full rounded-lg border border-navy-200 px-3 py-2 text-sm outline-none focus:border-navy-500"
               />
-            </div>
-
-            <div>
-              <div className="mb-1 flex items-center justify-between">
-                <label className="text-xs font-semibold uppercase tracking-wide text-navy-400">
-                  Message
-                </label>
-                <div className="flex gap-2">
-                  {["{{founder_name}}", "{{startup_name}}"].map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      onClick={() => insertField(f)}
-                      className="rounded border border-navy-200 px-2 py-0.5 font-mono text-[11px] text-navy-600 hover:bg-navy-50"
-                    >
-                      {f}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <textarea
-                ref={bodyRef}
-                value={body}
-                onChange={(e) => setBody(e.target.value.slice(0, 20000))}
-                rows={12}
-                className="w-full rounded-lg border border-navy-200 px-3 py-2 text-sm leading-relaxed outline-none focus:border-navy-500"
-              />
-              <p className="mt-1 text-xs text-navy-400">
-                Plain text. Blank lines start a new paragraph; links become clickable. The
-                Sidana signature is added automatically.
-              </p>
-            </div>
-
-            <div className="rounded-lg bg-navy-50 px-4 py-3 text-sm text-navy-700">
-              <strong>{planned.list.length}</strong> email{planned.list.length === 1 ? "" : "s"} to{" "}
-              <strong>{addressCount}</strong> address{addressCount === 1 ? "" : "es"}
-              {planned.skipped ? (
-                <span className="text-navy-500">
-                  {" "}· {planned.skipped} startup{planned.skipped === 1 ? "" : "s"} skipped (no email on file)
-                </span>
-              ) : null}
-            </div>
-
-            {notice ? (
-              <p
-                className={`rounded-lg px-3 py-2 text-sm ${
-                  notice.ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
-                }`}
-              >
-                {notice.text}
-              </p>
-            ) : null}
-
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={onTest}
-                disabled={!contentReady || pending || !adminEmail}
-                className="inline-flex items-center gap-2 rounded-lg border border-navy-200 px-4 py-2 text-sm font-semibold text-navy-800 hover:bg-navy-50 disabled:opacity-50"
-              >
-                <FlaskConical className="h-4 w-4" />
-                Send test to me
+            </label>
+            <label className="f w">
+              Message
+              <textarea ref={bodyRef} value={body} onChange={(e) => setBody(e.target.value.slice(0, 20000))} rows={10} />
+              <small>
+                Plain text. Blank lines start a new paragraph; links become clickable. The Sidana signature is added
+                automatically.
+              </small>
+            </label>
+          </div>
+          <div className="row mb-4 mt-2">
+            {["{{founder_name}}", "{{startup_name}}"].map((f) => (
+              <button key={f} type="button" className="btn s" onClick={() => insertField(f)}>
+                <Plus className="ic" aria-hidden />
+                {f}
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTyped("");
-                  setConfirmOpen(true);
-                }}
-                disabled={!canSend}
-                className="inline-flex items-center gap-2 rounded-lg bg-navy-900 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
-              >
-                <Send className="h-4 w-4" />
-                Send to {planned.list.length} recipient{planned.list.length === 1 ? "" : "s"}…
-              </button>
-            </div>
-            {adminEmail ? (
-              <p className="text-xs text-navy-400">
-                The test goes only to {adminEmail}, personalised as the first recipient.
-              </p>
-            ) : null}
+            ))}
           </div>
 
-          {/* ------------------------------ Preview ------------------------------ */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-navy-400">Preview</p>
-              {planned.list.length > 1 ? (
-                <select
-                  value={Math.min(previewIdx, planned.list.length - 1)}
-                  onChange={(e) => setPreviewIdx(Number(e.target.value))}
-                  className="max-w-[60%] rounded-lg border border-navy-200 px-2 py-1 text-xs"
-                >
-                  {planned.list.slice(0, 300).map((p, i) => (
-                    <option key={p.key} value={i}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              ) : null}
-            </div>
-            <div className="overflow-hidden rounded-lg border border-navy-100">
-              <div className="space-y-1 border-b border-navy-100 bg-navy-50/60 px-4 py-3 text-xs text-navy-600">
-                <p>
-                  <span className="text-navy-400">From:</span> {SENDER}
-                </p>
-                <p className="truncate">
-                  <span className="text-navy-400">To:</span>{" "}
-                  {current ? current.to.join(", ") : "—"}
-                </p>
-                <p className="truncate">
-                  <span className="text-navy-400">Subject:</span>{" "}
-                  <span className="font-semibold text-navy-800">{rendered.subject}</span>
-                </p>
-              </div>
-              <iframe
-                title="Email preview"
-                sandbox=""
-                srcDoc={rendered.html}
-                className="h-[460px] w-full bg-white"
-              />
-            </div>
+          <Note>
+            <strong>{planned.list.length}</strong> {pl(planned.list.length, "email")} to <strong>{addressCount}</strong>{" "}
+            {pl(addressCount, "address", "addresses")}
+            {planned.skipped ? ` · ${planned.skipped} ${pl(planned.skipped, "startup")} skipped (no email on file)` : null}
+          </Note>
+          {notice ? (
+            <Note tone={notice.ok ? "ok" : "bad"} role="status">
+              {notice.text}
+            </Note>
+          ) : null}
+
+          <div className="row mt-3">
+            <button type="button" className="btn" onClick={onTest} disabled={!contentReady || pending || !adminEmail}>
+              <FlaskConical className="ic" aria-hidden />
+              Send test to me
+            </button>
+            <button
+              type="button"
+              className="btn p"
+              onClick={() => {
+                setTyped("");
+                setConfirmOpen(true);
+              }}
+              disabled={!canSend}
+            >
+              <Send className="ic" aria-hidden />
+              Send to {planned.list.length} {pl(planned.list.length, "recipient")}…
+            </button>
           </div>
-        </div>
-      </CardBody>
+          {adminEmail ? (
+            <p className="sub mt-2">The test goes only to {adminEmail}, personalised as the first recipient.</p>
+          ) : null}
+        </Panel>
+
+        <Panel
+          className="c5 max-[1180px]:!col-span-12 min-[1181px]:sticky min-[1181px]:top-[120px]"
+          title="Preview"
+          sub="As the recipient sees it"
+          right={
+            planned.list.length > 1 ? (
+              <select
+                aria-label="Preview as"
+                value={Math.min(previewIdx, planned.list.length - 1)}
+                onChange={(e) => setPreviewIdx(Number(e.target.value))}
+                className="w-[210px]"
+              >
+                {planned.list.slice(0, 300).map((p, i) => (
+                  <option key={p.key} value={i}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            ) : null
+          }
+        >
+          <div className="letter !p-0">
+            <header>
+              <p className="[overflow-wrap:anywhere]">From: {SENDER}</p>
+              <p className="[overflow-wrap:anywhere]">To: {current ? current.to.join(", ") : "—"}</p>
+              <p className="[overflow-wrap:anywhere]">
+                Subject: <b>{rendered.subject}</b>
+              </p>
+            </header>
+            <iframe title="Email preview" sandbox="" srcDoc={rendered.html} className="block h-[460px] w-full bg-white" />
+          </div>
+        </Panel>
+      </div>
 
       {confirmOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/40 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-2 text-navy-900">
-                <AlertTriangle className="h-5 w-5 text-amber-500" />
-                <h3 className="text-base font-semibold">Send this email?</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setConfirmOpen(false)}
-                className="text-navy-400 hover:text-navy-700"
-                aria-label="Close"
-              >
-                <X className="h-4 w-4" />
+        <>
+          <div
+            className="md"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="send-title"
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && !pending) setConfirmOpen(false);
+            }}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h2 id="send-title" className="flex items-center gap-2">
+                <AlertTriangle className="ic text-amber-500" aria-hidden />
+                Send this email?
+              </h2>
+              <button type="button" className="tb" onClick={() => setConfirmOpen(false)} aria-label="Close">
+                <X className="ic" aria-hidden />
               </button>
             </div>
-            <p className="mt-3 text-sm text-navy-600">
-              <strong>{planned.list.length}</strong> email{planned.list.length === 1 ? "" : "s"} will
-              go to <strong>{addressCount}</strong> address{addressCount === 1 ? "" : "es"} from{" "}
-              {SENDER}. Sent emails can&apos;t be recalled.
+            <p>
+              <strong>{planned.list.length}</strong> {pl(planned.list.length, "email")} will go to{" "}
+              <strong>{addressCount}</strong> {pl(addressCount, "address", "addresses")} from {SENDER}. Sent emails
+              can&apos;t be recalled.
             </p>
-            <p className="mt-3 truncate text-sm text-navy-800">
-              <span className="text-navy-400">Subject:</span> {cleanSubject(subject)}
+            <p className="my-3 [overflow-wrap:anywhere]">
+              <span className="sub">Subject:</span> {cleanSubject(subject)}
             </p>
-            <label className="mt-4 block text-sm text-navy-700">
+            <label className="f">
               Type <strong>{planned.list.length}</strong> to confirm
+              <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} inputMode="numeric" autoComplete="off" />
             </label>
-            <input
-              autoFocus
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              inputMode="numeric"
-              className="mt-1 w-full rounded-lg border border-navy-200 px-3 py-2 text-sm outline-none focus:border-navy-500"
-            />
-            <div className="mt-5 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setConfirmOpen(false)}
-                className="rounded-lg border border-navy-200 px-4 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50"
-              >
+            <div className="row">
+              <button type="button" className="btn" onClick={() => setConfirmOpen(false)}>
                 Cancel
               </button>
               <button
                 type="button"
+                className="btn p"
                 onClick={onConfirmSend}
                 disabled={typed.trim() !== String(planned.list.length) || pending}
-                className="inline-flex items-center gap-2 rounded-lg bg-navy-900 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
               >
-                <Send className="h-4 w-4" />
+                <Send className="ic" aria-hidden />
                 {pending ? "Sending…" : "Send now"}
               </button>
             </div>
           </div>
-        </div>
+          <div className="veil m" />
+        </>
       ) : null}
-    </Card>
+    </>
   );
 }

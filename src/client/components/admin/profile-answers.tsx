@@ -1,65 +1,93 @@
 import { Sparkles } from "lucide-react";
-import { Card, CardHeader, CardBody } from "@/client/components/admin/ui/card";
+import { Tabs } from "@/client/components/admin/ui/tabs";
 import { Badge } from "@/client/components/ui/badge";
 import { toRupees } from "@/shared/lib/currency";
 import { PROFILE_FIELDS, SECTIONS, displayValue, isFilled, recordValue, type Answers } from "@/shared/lib/profile-fields";
-import { cn } from "@/shared/lib/utils";
 import type { Startup } from "@/shared/types/db";
 
 /**
- * Every Complete Profile question, section by section: the founder's answer beside
+ * Every Complete Profile question, one tab per section: the founder's answer beside
  * what is on the startup record, with new or changed answers flagged. Used on the
  * profile review page and the startup page, so the team sees the same thing on both.
  */
 export function ProfileAnswers({ startup, answers }: { startup: Startup | null; answers: Answers | null }) {
   return (
     <>
-      {SECTIONS.map((s) => (
-        <section key={s.key} data-profile-section={s.key}>
-        <Card>
-          <CardHeader title={s.title} />
-          <CardBody className="p-0">
-            <div className="divide-y divide-navy-50">
-              <div className="hidden grid-cols-[220px_1fr_1fr] gap-4 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-navy-400 md:grid">
-                <span>Field</span>
-                <span>Founder&apos;s answer</span>
-                <span>On record</span>
-              </div>
-              {PROFILE_FIELDS.filter((f) => f.section === s.key).map((f) => {
-                const answer = toRupees(displayValue(answers?.[f.key]));
-                const rec = recordValue(f, startup) ?? "";
-                const changed = isFilled(answer) && isFilled(rec) && answer !== rec;
-                const added = isFilled(answer) && !isFilled(rec);
-                return (
-                  <div
-                    key={f.key}
-                    data-field={f.key}
-                    className="grid grid-cols-1 gap-1 px-5 py-3 text-sm md:grid-cols-[220px_1fr_1fr] md:gap-4"
-                  >
-                    <span className="flex items-center gap-1.5 font-medium text-navy-700">
-                      {f.label}
-                      {f.matching ? <Sparkles className="h-3 w-3 text-[#9a6f2a]" aria-label="Used for matching" /> : null}
-                    </span>
-                    <span
-                      className={cn(
-                        "whitespace-pre-wrap break-words",
-                        answer ? "text-navy-900" : "text-navy-300",
-                        (changed || added) && "font-medium",
-                      )}
-                    >
-                      {answer || "—"}
-                      {changed ? <Badge tone="amber" className="ml-2">changed</Badge> : null}
-                      {added ? <Badge tone="blue" className="ml-2">new</Badge> : null}
-                    </span>
-                    <span className="whitespace-pre-wrap break-words text-navy-500">{rec || "—"}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </CardBody>
-        </Card>
-        </section>
-      ))}
+      <Tabs
+        name="section"
+        look="inner"
+        label="Profile sections"
+        items={SECTIONS.map((s) => {
+          const fields = PROFILE_FIELDS.filter((f) => f.section === s.key);
+          return {
+            key: s.key,
+            label: s.title,
+            count: fields.length,
+            content: (
+              <section className="card" data-profile-section={s.key}>
+                <header>
+                  <h2>{s.title}</h2>
+                </header>
+                <div className="scroll">
+                  <table className="ans min-w-[520px]">
+                    <thead>
+                      <tr>
+                        <th>Field</th>
+                        <th>Founder&apos;s answer</th>
+                        <th>On record</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {fields.map((f) => {
+                        const answer = toRupees(displayValue(answers?.[f.key]));
+                        const rec = recordValue(f, startup) ?? "";
+                        const changed = isFilled(answer) && isFilled(rec) && answer !== rec;
+                        const added = isFilled(answer) && !isFilled(rec);
+                        const cut = f.label.lastIndexOf(" ") + 1; // the mark stays on the line of the last word
+                        return (
+                          <tr key={f.key} data-field={f.key}>
+                            <td>
+                              {f.matching ? (
+                                <>
+                                  {f.label.slice(0, cut)}
+                                  <span className="whitespace-nowrap">
+                                    {f.label.slice(cut)}
+                                    <span className="spk" title="Used for matching">
+                                      <Sparkles className="ic" aria-label="Used for matching" />
+                                    </span>
+                                  </span>
+                                </>
+                              ) : (
+                                f.label
+                              )}
+                            </td>
+                            <td className="whitespace-pre-wrap" style={changed || added ? { fontWeight: 550 } : undefined}>
+                              {f.type === "url" && /^https?:\/\/\S+$/i.test(answer) ? (
+                                <a href={answer} target="_blank" rel="noopener noreferrer">
+                                  {answer}
+                                </a>
+                              ) : (
+                                answer || "—"
+                              )}
+                              {changed ? <Badge tone="amber" className="ml-2">changed</Badge> : null}
+                              {added ? <Badge tone="blue" className="ml-2">new</Badge> : null}
+                            </td>
+                            <td className="whitespace-pre-wrap">{rec || "—"}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            ),
+          };
+        })}
+      />
+      <p className="sub" style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 6 }}>
+        <Sparkles className="ic" style={{ width: 15, height: 15, color: "var(--sky)" }} aria-hidden />
+        Used for matching
+      </p>
     </>
   );
 }

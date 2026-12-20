@@ -362,7 +362,9 @@ function buildBaseSeed() {
         { key: "followup_gaps_days", sheet_key: "FU1_DAYS, FU2_DAYS, FU3_DAYS", kind: "gaps", min_value: 1, max_value: 60, is_cap: false, permission: "controls.caps",
           used_by: "WF2", grp: "Follow-ups", sort: 20, label: "Follow-up days from the first email", help: null },
         { key: "manual_startups", sheet_key: "MANUAL_STARTUPS", kind: "list", min_value: null, max_value: null, is_cap: false, permission: "records.edit",
-          used_by: "WF1, WF2, reply agent", grp: "Lists", sort: 30, label: "Startups shared by hand", help: null },
+          used_by: "WF1, WF2, reply agent", grp: "Lists", sort: 30, label: "Startups shared by hand", help: "Automation skips these startups." },
+        { key: "blocked_investors", sheet_key: "BLOCKED_INVESTORS", kind: "list", min_value: null, max_value: null, is_cap: false, permission: "records.edit",
+          used_by: "WF2, reply agent", grp: "Lists", sort: 31, label: "Investors never emailed", help: null },
       ],
       deal_board: [
         crmBoard(9001, "D90001", STARTUP.alpha, "Demo Alpha Foods", INVESTOR.capital, "Demo Capital", 1, "Aditya", "interested",
@@ -410,6 +412,7 @@ function buildBaseSeed() {
         { key: "send_window", value: { tz: "Asia/Kolkata", start: "09:30", end: "18:30", days: [1, 2, 3, 4, 5] }, description: null, updated_at: iso(-1) },
         { key: "followup_gaps_days", value: [2, 6, 10], description: null, updated_at: iso(-1) },
         { key: "manual_startups", value: [], description: null, updated_at: iso(-1) },
+        { key: "blocked_investors", value: [], description: null, updated_at: iso(-1) },
         { key: "safe_ceiling_per_mailbox", value: 120, description: null, updated_at: iso(-1) },
         { key: "crm_editing", value: false, description: null, updated_at: iso(-1) },
       ],

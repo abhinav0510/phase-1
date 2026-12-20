@@ -10,6 +10,7 @@ export function ResetPasswordButton({ userId, userName }: { userId: string; user
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [boxOpen, setBoxOpen] = useState(false);
 
   function handleClick() {
     if (!confirming) {
@@ -22,6 +23,7 @@ export function ResetPasswordButton({ userId, userName }: { userId: string; user
       const r = await resetUserPassword(userId);
       if (r.ok) {
         setResult({ tempPassword: r.tempPassword });
+        setBoxOpen(true);
         setConfirming(false);
       } else {
         setError(r.error);
@@ -37,45 +39,61 @@ export function ResetPasswordButton({ userId, userName }: { userId: string; user
     setTimeout(() => setCopied(false), 2000);
   }
 
+  if (result && boxOpen) {
+    return (
+      <>
+        <div
+          className="md"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Temporary password for ${userName ?? "user"}`}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setBoxOpen(false);
+          }}
+        >
+          <h2>Temporary password for {userName ?? "user"}</h2>
+          <p className="mb-3">Share it with them now. They must set their own at the next sign-in.</p>
+          <code className="code">{result.tempPassword}</code>
+          <div className="row">
+            <button type="button" className="btn" onClick={copyPassword} title="Copy to clipboard">
+              {copied ? <Check className="ic ok" aria-hidden /> : <Copy className="ic" aria-hidden />}
+              {copied ? "Copied" : "Copy to clipboard"}
+            </button>
+            <button type="button" className="btn p" autoFocus onClick={() => setBoxOpen(false)}>
+              Done
+            </button>
+          </div>
+        </div>
+        <div className="veil m" />
+      </>
+    );
+  }
+
+  // The password stays in the row until the page is left, in case the box was closed too soon.
   if (result) {
     return (
       <div className="flex items-center gap-2">
-        <code className="rounded bg-amber-50 px-2 py-0.5 text-xs font-mono text-amber-800">
-          {result.tempPassword}
-        </code>
-        <button
-          type="button"
-          onClick={copyPassword}
-          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-navy-500 hover:bg-navy-50"
-          title="Copy to clipboard"
-        >
-          {copied ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+        <code className="sh">{result.tempPassword}</code>
+        <button type="button" className="tb" onClick={copyPassword} title="Copy to clipboard" aria-label="Copy to clipboard">
+          {copied ? <Check className="ic ok" aria-hidden /> : <Copy className="ic" aria-hidden />}
         </button>
       </div>
     );
   }
 
   if (error) {
-    return <span className="text-xs text-red-600">{error}</span>;
+    return <span className="bad">{error}</span>;
   }
 
   return (
     <button
       type="button"
+      className={confirming ? "btn s !border-[#b1324c] !bg-[#b1324c] !text-white" : "btn s"}
       onClick={handleClick}
       onBlur={() => setConfirming(false)}
       disabled={pending}
-      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all disabled:opacity-50 ${
-        confirming
-          ? "bg-red-600 text-white hover:bg-red-700"
-          : "border border-navy-200 text-navy-600 hover:bg-navy-50"
-      }`}
     >
-      {pending ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      ) : (
-        <KeyRound className="h-3.5 w-3.5" />
-      )}
+      {pending ? <Loader2 className="ic spin" aria-hidden /> : <KeyRound className="ic" aria-hidden />}
       {confirming ? `Reset ${userName ?? "user"}?` : "Reset password"}
     </button>
   );

@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/server/auth/session";
 import { createAdminClient } from "@/server/integrations/supabase/admin";
-import { crmEditError, type CrmEditResult } from "@/shared/lib/crm-edit";
+import { crmEditError, NAME_LISTS, nameListProblem, type CrmEditResult } from "@/shared/lib/crm-edit";
 import { createFounderLogin } from "@/server/auth/founder-login";
-import { getCrmEditAccess } from "@/server/data/admin";
+import { getCrmEditAccess, listNames } from "@/server/data/admin";
 
 /**
  * Saving edits from the CRM. Each action checks the session, then calls one database function with
@@ -16,9 +16,12 @@ import { getCrmEditAccess } from "@/server/data/admin";
 
 async function call(fn: string, args: Record<string, unknown>): Promise<CrmEditResult> {
   const session = await requireAdmin();
-  const { error } = await createAdminClient().rpc(fn, { uid: session.authId, ...args });
+  const { data, error } = await createAdminClient().rpc(fn, { uid: session.authId, ...args });
   if (error) return { ok: false, ...crmEditError(error.message) };
   revalidatePath("/admin/crm", "layout");
+  if ((data as { email_text_differs?: boolean } | null)?.email_text_differs) {
+    return { ok: true, notice: "Saved, but this startup's ready-made email text does not have the new deck link. Ask the workflow team to check it before the next send." };
+  }
   return { ok: true };
 }
 
@@ -33,8 +36,21 @@ const SettingSchema = z.object({
 export async function saveCrmSetting(raw: unknown): Promise<CrmEditResult> {
   const p = SettingSchema.safeParse(raw);
   if (!p.success) return bad(p.error);
+  const kind = NAME_LISTS[p.data.key];
+  if (kind) {
+    await requireAdmin();
+    if (!Array.isArray(p.data.value)) return { ok: false, error: "Invalid change." };
+    const real = await listNames(kind);
+    if (!real) return { ok: false, error: `The list of ${kind} couldn't be read. Try again.` };
+    const problem = nameListProblem(kind, p.data.value.map(String), real.map((r) => r.name));
+    if (problem) return { ok: false, error: problem };
+  }
   return call("crm_set_setting", { p_key: p.data.key, p_value: p.data.value, p_expected: p.data.expected });
 }
+
+const DeckLink = z.string().trim().max(500, "The deck link is too long.").regex(/^https?:\/\/[^\s"'<>`\\]+$/, "The deck link must start with http:// or https:// and have no spaces.")
+  // Pasting without clearing the box joins the old link and the new one.
+  .refine((v) => !/.https?:\/\//i.test(v), "That is two links joined together. Clear the box and paste one link.");
 
 const Text = (max: number) => z.string().max(max, `Keep it under ${max} characters.`);
 
@@ -48,6 +64,7 @@ const StartupSchema = z.object({
       bucket: z.enum(["HOT10", "A", "B", "C", "UNASSIGNED"]),
       owner_id: z.number().int().positive(),
       notes: Text(4000),
+      deck_link: DeckLink,
     })
     .partial(),
 });
@@ -120,7 +137,7 @@ const OnboardSchema = z.object({
   desk: z.enum(["ANGEL", "MIDDLE"], { message: "Pick a desk." }),
   send_day: z.enum(["Mon", "Tue", "Wed", "Thu", "Fri"], { message: "Pick a send day." }),
   mailbox: req("Sending mailbox", 120),
-  deck_link: z.string().trim().regex(/^https?:\/\/\S+$/, "The deck link must start with http:// or https://."),
+  deck_link: DeckLink,
   sector_codes: z.array(z.string().regex(/^[A-Z0-9_]+$/)).min(1, "Pick at least one sector code.").max(5, "Pick up to 5 sector codes."),
   business_model: z.string().regex(/^[A-Z0-9_]+$/, "Pick a business model."),
   stage_code: z.string().regex(/^[A-Z0-9_]+$/, "Pick a stage code."),

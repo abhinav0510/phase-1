@@ -1,9 +1,11 @@
-import { Card, CardHeader, CardBody } from "@/client/components/admin/ui/card";
-import { Table, THead, TH, TBody, TR, TD, EmptyState } from "@/client/components/admin/ui/table";
-import { Badge } from "@/client/components/ui/badge";
 import { SheetTag, ist } from "@/client/components/admin/crm/ui";
+import { Empty, Note, Panel } from "@/client/components/admin/ui/kit";
+import { Table, THead, TH, TBody, TR, TD } from "@/client/components/admin/ui/table";
+import { Tabs } from "@/client/components/admin/ui/tabs";
+import { Badge } from "@/client/components/ui/badge";
 import { requireAdmin } from "@/server/auth/session";
 import { getCrmEditAccess, getCrmSettingEditor, getCrmSettings } from "@/server/data/admin";
+import { STEP_LABEL } from "@/shared/lib/deal-timeline";
 import { History, SettingsEditor } from "../edit";
 
 export const dynamic = "force-dynamic";
@@ -57,156 +59,158 @@ export default async function CrmSettingsPage() {
     ...config.filter((c) => !(c.key in CONFIG_LABEL)),
   ].filter((c) => c.key !== "global_pause");
 
-  return (
-    <div className="space-y-4">
-      <h2 className="sr-only">Settings</h2>
-      {editor && editor.rows.length > 0 ? (
-        <>
-          <Card>
-            <CardHeader
-              title="Settings"
-              subtitle="Changes save to the database and the sheet copy; the workflows use them from their next run"
-              action={<SheetTag>CONFIG</SheetTag>}
-            />
-            <CardBody className="p-0">
-              <SettingsEditor rows={editor.rows} access={access} />
-            </CardBody>
-          </Card>
-          <Card>
-            <CardHeader title="Recent setting changes" />
-            <CardBody>
-              <History entries={editor.history} rowLabels={Object.fromEntries(editor.rows.map((r) => [r.key, r.label]))} />
-            </CardBody>
-          </Card>
-        </>
-      ) : null}
+  const rowLabels = editor ? Object.fromEntries(editor.rows.map((r) => [r.key, r.label])) : {};
 
-      {editor ? null : (
-      <Card>
-        <CardHeader title="Deal sharing pause" action={<SheetTag>CONFIG!B19</SheetTag>} />
-        <CardBody className="space-y-2 text-sm" >
-          <div data-pause-setting className="flex items-center gap-2">
-            <Badge tone={pause ? (paused ? "red" : "green") : "gray"}>{pause ? (paused ? "Paused" : "Sharing on") : "Not loaded"}</Badge>
-            <span className="text-navy-600">in the database copy{pause?.updated_at ? `, as of ${ist(pause.updated_at)} IST` : ""}.</span>
-          </div>
-          <p className="text-navy-500">
-            The switch the senders obey today is still cell B19 on the CONFIG tab of the Pilot sheet. To pause or resume sharing, change
-            that cell; this page shows the copy after the next refresh. The switch moves here when the senders read the database.
-          </p>
-        </CardBody>
-      </Card>
+  const settings = editor ? (
+    <Panel title="Settings" sub="Changes save to the database and the sheet copy; the workflows use them from their next run" right={<SheetTag>CONFIG</SheetTag>}>
+      {editor.rows.length > 0 ? <SettingsEditor rows={editor.rows} access={access} names={editor.names} /> : <Empty title="The settings couldn't be loaded" message="Reload the page to try again." />}
+    </Panel>
+  ) : (
+    <Panel title="Deal sharing pause" right={<SheetTag>CONFIG!B19</SheetTag>}>
+      <div data-pause-setting className="row">
+        <Badge tone={pause ? (paused ? "red" : "green") : "gray"}>{pause ? (paused ? "Paused" : "Sharing on") : "Not loaded"}</Badge>
+        <span>in the database copy{pause?.updated_at ? `, as of ${ist(pause.updated_at)} IST` : ""}.</span>
+      </div>
+      <p className="sub" style={{ marginTop: 10, maxWidth: "80ch" }}>
+        The switch the senders obey today is still cell B19 on the CONFIG tab of the Pilot sheet. To pause or resume sharing, change
+        that cell; this page shows the copy after the next refresh. The switch moves here when the senders read the database.
+      </p>
+    </Panel>
+  );
 
-      )}
-
-      <Card>
-        <CardHeader title="Sending rules" subtitle="As copied from CONFIG at the last refresh" action={<SheetTag>CONFIG</SheetTag>} />
-        <CardBody className="p-0">
-          {ordered.length === 0 ? (
-            <div className="p-5">
-              <EmptyState title="CONFIG isn't loaded yet" />
-            </div>
-          ) : (
-            <Table>
-              <THead>
-                <tr>
-                  <TH>Setting</TH>
-                  <TH>Value</TH>
-                </tr>
-              </THead>
-              <TBody>
-                {ordered.map((c) => (
-                  <TR key={c.key}>
-                    <TD>
-                      <div className="font-medium text-navy-800">{CONFIG_LABEL[c.key] ?? c.key}</div>
-                      {c.description ? <div className="text-xs text-navy-500">{c.description}</div> : null}
-                    </TD>
-                    <TD className="text-navy-700">
-                      <span className="block max-w-[420px] break-words">{show(c.key, c.value)}</span>
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          )}
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader title="Email templates" subtitle="The first email and follow-ups the senders use" action={<SheetTag>TEMPLATES</SheetTag>} />
-        <CardBody className="p-0">
-          {templates.length === 0 ? (
-            <div className="p-5">
-              <EmptyState title="No templates loaded yet" />
-            </div>
-          ) : (
-            <Table>
-              <THead>
-                <tr>
-                  <TH>Template</TH>
-                  <TH>Subject</TH>
-                  <TH className="text-right">Version</TH>
-                </tr>
-              </THead>
-              <TBody>
-                {templates.map((t) => (
-                  <TR key={t.key}>
-                    <TD className="font-mono text-xs text-navy-700">{t.key}</TD>
-                    <TD className="text-navy-700">{t.subject ?? "—"}</TD>
-                    <TD className="text-right tabular-nums text-navy-500">{t.version ?? "—"}</TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          )}
-        </CardBody>
-      </Card>
-
-      {workflows.length > 0 ? (
-        <Card>
-          <CardHeader title="Workflows" subtitle="Which automations are switched on" />
-          <CardBody className="p-0">
-            <Table>
-              <THead>
-                <tr>
-                  <TH>Workflow</TH>
-                  <TH>State</TH>
-                  <TH>Schedule</TH>
-                </tr>
-              </THead>
-              <TBody>
-                {workflows.map((w) => (
-                  <TR key={w.workflow}>
-                    <TD className="font-medium text-navy-800">{w.label ?? w.workflow}</TD>
-                    <TD>
-                      <Badge tone={w.enabled ? "green" : "amber"}>{w.enabled ? "on" : "off"}</Badge>
-                      {w.paused_reason ? <span className="ml-2 text-xs text-navy-500">{w.paused_reason}</span> : null}
-                    </TD>
-                    <TD className="text-navy-500">{w.schedule_note ?? "—"}</TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          </CardBody>
-        </Card>
-      ) : null}
-
-      <Card>
-        <CardHeader title="What this CRM shows" subtitle="Each tab and the Pilot sheet tabs it comes from" />
-        <CardBody>
-          <ul className="space-y-1.5 text-sm" data-replaces>
-            {REPLACES.map(([tab, sheet]) => (
-              <li key={tab}>
-                <span className="font-medium text-navy-800">{tab}</span> <span className="text-navy-400">←</span> <span className="text-navy-600">{sheet}</span>
-              </li>
+  const rules = (
+    <Panel title="Sending rules" sub="As copied from CONFIG at the last refresh" right={<SheetTag>CONFIG</SheetTag>}>
+      {ordered.length === 0 ? (
+        <Empty title="CONFIG isn't loaded yet" />
+      ) : (
+        <Table>
+          <THead>
+            <tr>
+              <TH>Setting</TH>
+              <TH>Value</TH>
+            </tr>
+          </THead>
+          <TBody>
+            {ordered.map((c) => (
+              <TR key={c.key}>
+                <TD>
+                  <span className="nm">{CONFIG_LABEL[c.key] ?? c.key}</span>
+                  {c.description ? <small>{c.description}</small> : null}
+                </TD>
+                <TD>
+                  <span style={{ display: "block", maxWidth: 520, overflowWrap: "anywhere" }}>{show(c.key, c.value)}</span>
+                </TD>
+              </TR>
             ))}
-          </ul>
-          <p className="mt-3 text-xs text-navy-500">
-            {access.on
-              ? "Settings, startups, investors and deals can be edited here; changes reach the workflows through the database copy of the sheet."
-              : "Read-only for now. Editing switches on when the workflows read the database instead of the sheet."}
-          </p>
-        </CardBody>
-      </Card>
-    </div>
+          </TBody>
+        </Table>
+      )}
+    </Panel>
+  );
+
+  const emailTemplates = (
+    <Panel title="Email templates" sub="The first email and follow-ups the senders use" right={<SheetTag>TEMPLATES</SheetTag>}>
+      {templates.length === 0 ? (
+        <Empty title="No templates loaded yet" />
+      ) : (
+        <Table>
+          <THead>
+            <tr>
+              <TH>Template</TH>
+              <TH>Subject</TH>
+              <TH className="nu">Version</TH>
+            </tr>
+          </THead>
+          <TBody>
+            {templates.map((t) => (
+              <TR key={t.key}>
+                <TD>
+                  <span className="nm">{t.key}</span>
+                  {STEP_LABEL[t.key] ? <small>{STEP_LABEL[t.key]}</small> : null}
+                </TD>
+                <TD>{t.subject ?? "—"}</TD>
+                <TD className="nu">{t.version ?? "—"}</TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      )}
+    </Panel>
+  );
+
+  const flows = (
+    <Panel title="Workflows" sub="Which automations are switched on">
+      <Table>
+        <THead>
+          <tr>
+            <TH>Workflow</TH>
+            <TH>State</TH>
+            <TH>Schedule</TH>
+          </tr>
+        </THead>
+        <TBody>
+          {workflows.map((w) => (
+            <TR key={w.workflow}>
+              <TD>
+                <span className="nm">{w.label ?? w.workflow}</span>
+                {w.paused_reason ? <small>{w.paused_reason}</small> : null}
+              </TD>
+              <TD>
+                <Badge tone={w.enabled ? "green" : "amber"}>{w.enabled ? "on" : "off"}</Badge>
+              </TD>
+              <TD>{w.schedule_note ?? "—"}</TD>
+            </TR>
+          ))}
+        </TBody>
+      </Table>
+    </Panel>
+  );
+
+  const about = (
+    <Panel title="What this CRM shows" sub="Each tab and the Pilot sheet tabs it comes from">
+      <ul data-replaces>
+        {REPLACES.map(([tab, sheet]) => (
+          <li key={tab} className="li">
+            <div>
+              <b>{tab}</b>
+            </div>
+            <span className="sh" style={{ whiteSpace: "normal" }}>
+              ← {sheet}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Note>
+        {access.on
+          ? "Settings, startups, investors and deals can be edited here; changes reach the workflows through the database copy of the sheet."
+          : "Read-only for now. Editing switches on when the workflows read the database instead of the sheet."}
+      </Note>
+    </Panel>
+  );
+
+  return (
+    <>
+      <h2 className="sr-only">Settings</h2>
+      <Tabs
+        label="CRM settings"
+        items={[
+          { key: "settings", label: "Settings", content: settings },
+          { key: "rules", label: "Sending rules", content: rules },
+          { key: "templates", label: "Email templates", count: templates.length, content: emailTemplates },
+          workflows.length > 0 && { key: "workflows", label: "Workflows", count: workflows.length, content: flows },
+          editor && {
+            key: "changes",
+            label: "Recent changes",
+            count: editor.history.length,
+            content: (
+              <Panel title="Recent setting changes">
+                <History entries={editor.history} rowLabels={rowLabels} />
+              </Panel>
+            ),
+          },
+          { key: "about", label: "What this CRM shows", content: about },
+        ]}
+      />
+    </>
   );
 }
