@@ -48,5 +48,6 @@ fi
 $DC up -d
 
 # Keeps recent images so a rollback doesn't have to download anything.
-docker image prune -af --filter "until=336h" > /dev/null
+# The label protects the nightly backup's tool image, which is only used at night.
+docker image prune -af --filter "until=336h" --filter "label!=sidana.keep=true" > /dev/null
 echo "Release $TAG is live."
