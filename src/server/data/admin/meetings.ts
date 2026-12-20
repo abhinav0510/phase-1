@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createAdminClient } from "@/server/integrations/supabase/admin";
+import { type CalendarEvent, type IntroCall, toIntroCalls } from "@/shared/lib/intro-calls";
 import type { Meeting } from "@/shared/types/db";
 import { readAll } from "./deal-sharing";
 
@@ -79,4 +80,33 @@ export async function listMeetingsBetween(fromIso: string, toIso: string): Promi
         .range(a, b),
   );
   return error ? null : rows.map(flattenMeetingJoins);
+}
+
+/**
+ * Calls with people we don't have as a startup or investor yet, earliest first. They are read
+ * straight from the calendar copy, so they never count as meetings. Null when the read failed.
+ */
+export async function listIntroCalls(range: { from?: string; to?: string }): Promise<IntroCall[] | null> {
+  const admin = createAdminClient();
+  const within = (q: any) => {
+    if (range.from) q = q.gte("start_at", range.from);
+    if (range.to) q = q.lt("start_at", range.to);
+    return q;
+  };
+  const [events, known] = await Promise.all([
+    readAll<CalendarEvent>(
+      () => within(admin.from("cal_events").select("ical_uid", { count: "exact", head: true })),
+      (a, b) =>
+        within(admin.from("cal_events").select("ical_uid, summary, start_at, status, meet_link, attendees"))
+          .order("start_at", { ascending: true })
+          .order("ical_uid", { ascending: true })
+          .range(a, b),
+    ),
+    readAll<{ ical_uid: string }>(
+      () => admin.from("meetings").select("id", { count: "exact", head: true }).not("ical_uid", "is", null),
+      (a, b) => admin.from("meetings").select("ical_uid").not("ical_uid", "is", null).order("id", { ascending: true }).range(a, b),
+    ),
+  ]);
+  if (events.error || known.error) return null;
+  return toIntroCalls(events.rows, new Set(known.rows.map((m) => m.ical_uid)));
 }

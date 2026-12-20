@@ -30,6 +30,19 @@ export interface MeetingItem {
   recorded: boolean;
 }
 
+export interface IntroItem {
+  id: string;
+  name: string;
+  /** The event's title in the calendar. */
+  title: string;
+  when: string;
+  /** IST day, YYYY-MM-DD. */
+  day: string;
+  past: boolean;
+  guests: string[];
+  link: string | null;
+}
+
 const Status = ({ m }: { m: MeetingItem }) => (m.held ? <Badge tone="green">held</Badge> : <Badge tone="blue">scheduled</Badge>);
 
 function MeetingDrawer({ m, onClose }: { m: MeetingItem; onClose: () => void }) {
@@ -71,6 +84,82 @@ function MeetingDrawer({ m, onClose }: { m: MeetingItem; onClose: () => void }) 
         {m.conclusion ? <p className="whitespace-pre-wrap">{m.conclusion}</p> : <p className="sub">{m.noConclusion}</p>}
       </Panel>
     </Drawer>
+  );
+}
+
+const IntroStatus = ({ c }: { c: IntroItem }) => (c.past ? <Badge tone="gray">past</Badge> : <Badge tone="blue">scheduled</Badge>);
+
+function IntroDrawer({ c, onClose }: { c: IntroItem; onClose: () => void }) {
+  return (
+    <Drawer onClose={onClose} eyebrow="Intro call" title={c.name} badges={<IntroStatus c={c} />} data-intro-panel={c.id}>
+      <Panel>
+        <Kv
+          items={[
+            ["When", c.when],
+            ["Join", <JoinLink key="j" href={c.link} />],
+          ]}
+        />
+        <dl className="kv mt-3 !grid-cols-1">
+          <div>
+            <dt>Calendar title</dt>
+            <dd>{c.title}</dd>
+          </div>
+          <div>
+            <dt>Invited from outside</dt>
+            <dd className="break-words">{c.guests.join(", ")}</dd>
+          </div>
+        </dl>
+      </Panel>
+    </Drawer>
+  );
+}
+
+/** One page of intro calls. A row (or the name, from the keyboard) opens the details. */
+export function IntroTable({ rows }: { rows: IntroItem[] }) {
+  const [open, setOpen] = useState<IntroItem | null>(null);
+  return (
+    <>
+      <Table>
+        <THead>
+          <tr>
+            <TH>Company or person</TH>
+            <TH>When</TH>
+            <TH>Status</TH>
+            <TH>Invited from outside</TH>
+            <TH>Join</TH>
+          </tr>
+        </THead>
+        <TBody>
+          {rows.map((c) => (
+            <TR
+              key={c.id}
+              className="lk"
+              onClick={(e) => {
+                if (!(e.target as HTMLElement).closest("a,button")) setOpen(c);
+              }}
+            >
+              <TD className="min-w-[200px]">
+                <button type="button" className="nm" aria-haspopup="dialog" onClick={() => setOpen(c)}>
+                  {c.name}
+                </button>
+              </TD>
+              <TD className="nw1">{c.when}</TD>
+              <TD>
+                <IntroStatus c={c} />
+              </TD>
+              <TD className="min-w-[200px] max-w-[320px] break-words">
+                {c.guests[0]}
+                {c.guests.length > 1 ? <span className="sub"> +{c.guests.length - 1} more</span> : null}
+              </TD>
+              <TD>
+                <JoinLink href={c.link} />
+              </TD>
+            </TR>
+          ))}
+        </TBody>
+      </Table>
+      {open ? <IntroDrawer c={open} onClose={() => setOpen(null)} /> : null}
+    </>
   );
 }
 
@@ -140,9 +229,10 @@ export function MeetingTable({ rows }: { rows: MeetingItem[] }) {
   );
 }
 
-/** A month of meetings, Monday first. `days` is every day of the month, `lead` the blanks before the 1st. */
-export function MeetingCalendar({ days, lead, today, meetings }: { days: string[]; lead: number; today: string; meetings: MeetingItem[] }) {
+/** A month of meetings and intro calls, Monday first. `days` is every day of the month, `lead` the blanks before the 1st. */
+export function MeetingCalendar({ days, lead, today, meetings, intros }: { days: string[]; lead: number; today: string; meetings: MeetingItem[]; intros: IntroItem[] }) {
   const [open, setOpen] = useState<MeetingItem | null>(null);
+  const [intro, setIntro] = useState<IntroItem | null>(null);
   return (
     <>
       <div className="cal">
@@ -165,10 +255,21 @@ export function MeetingCalendar({ days, lead, today, meetings }: { days: string[
                   </button>
                 );
               })}
+            {intros
+              .filter((c) => c.day === day)
+              .map((c) => {
+                const name = `Intro call: ${c.name}, ${c.when}`;
+                return (
+                  <button key={c.id} type="button" className="m intro" title={name} aria-label={name} aria-haspopup="dialog" onClick={() => setIntro(c)}>
+                    {c.name}
+                  </button>
+                );
+              })}
           </div>
         ))}
       </div>
       {open ? <MeetingDrawer m={open} onClose={() => setOpen(null)} /> : null}
+      {intro ? <IntroDrawer c={intro} onClose={() => setIntro(null)} /> : null}
     </>
   );
 }

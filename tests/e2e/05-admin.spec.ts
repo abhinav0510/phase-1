@@ -26,6 +26,36 @@ test.describe("admin pages", () => {
     });
   }
 
+  test("intro calls have their own tab and show on the calendar, apart from meetings", async ({ page }) => {
+    await page.goto("/admin/meetings?scope=intro");
+    const rows = page.locator("main tbody tr");
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("Asha (Demo Newco)");
+    await expect(rows).toContainText("asha@demo-newco.test");
+    await expect(page.getByText("They are not counted as meetings.")).toBeVisible();
+    await expect(rows.getByRole("link", { name: "Join" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Meetings" }).getByRole("link", { name: /Intro calls/ })).toContainText("1");
+    await rows.getByRole("button", { name: "Asha (Demo Newco)" }).click();
+    await expect(page.locator("[data-intro-panel]")).toContainText("Asha (Demo Newco) and Sidana Ventures");
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("link", { name: "Past", exact: true }).last().click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("Demo Oldco");
+    await expect(rows).toContainText("+1 more");
+
+    // The investor meetings stay as they were.
+    await page.goto("/admin/meetings");
+    await expect(page.locator("main tbody")).not.toContainText(/Newco|Oldco|Demo desk review/);
+
+    const soon = new Date(Date.now() + 5 * 86400000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    await page.goto(`/admin/meetings?scope=calendar&month=${soon.slice(0, 7)}`);
+    await expect(page.getByRole("button", { name: /^Demo Alpha Foods with Demo Capital/ }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /team plan|desk review|Intro call: Demo Alpha/ })).toHaveCount(0);
+    await page.getByRole("button", { name: /^Intro call: Asha \(Demo Newco\)/ }).click();
+    await expect(page.locator("[data-intro-panel]")).toContainText("asha@demo-newco.test");
+  });
+
   test("the side rail reaches every section", async ({ page }) => {
     for (const href of ["/admin/startups", "/admin/investors", "/admin/matches", "/admin/meetings", "/admin/documents", "/admin/users", "/admin/notifications", "/admin/announcements", "/admin/profiles"]) {
       await expect(page.locator(`aside a[href="${href}"]`), href).toHaveCount(1);
