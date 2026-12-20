@@ -25,18 +25,20 @@ function useSave() {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const run = (save: () => Promise<CrmEditResult>) =>
     start(async () => {
       setError(null);
       const r = await save();
       if (r.ok) {
-        window.location.reload();
+        if (r.notice) setNotice(r.notice); // the person reads it, then reloads
+        else window.location.reload();
         return;
       }
       setError(r.error);
       setConflict(!!r.conflict);
     });
-  return { pending, error, conflict, run, setError };
+  return { pending, error, conflict, notice, run, setError };
 }
 
 function Problem({ error, conflict }: { error: string | null; conflict: boolean }) {
@@ -49,6 +51,18 @@ function Problem({ error, conflict }: { error: string | null; conflict: boolean 
           Reload
         </button>
       ) : null}
+    </p>
+  );
+}
+
+function Notice({ text }: { text: string | null }) {
+  if (!text) return null;
+  return (
+    <p role="status" data-edit-notice className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+      {text}
+      <button type="button" className="ml-2 underline" onClick={() => window.location.reload()}>
+        OK
+      </button>
     </p>
   );
 }
@@ -179,7 +193,7 @@ function EditBox({ title, children, footer }: { title: string; children: React.R
 export function StartupEdit(props: {
   id: number;
   version: number;
-  current: { lifecycle_status: string | null; pause_reason: string | null; bucket: string | null; owner_id: number | null; notes: string | null };
+  current: { lifecycle_status: string | null; pause_reason: string | null; bucket: string | null; owner_id: number | null; notes: string | null; deck_link: string | null };
   team: { id: number; name: string }[];
 }) {
   const start = {
@@ -188,9 +202,10 @@ export function StartupEdit(props: {
     bucket: props.current.bucket ?? "UNASSIGNED",
     owner_id: props.current.owner_id ?? 0,
     notes: props.current.notes ?? "",
+    deck_link: props.current.deck_link ?? "",
   };
   const [f, setF] = useState(start);
-  const { pending, error, conflict, run } = useSave();
+  const { pending, error, conflict, notice, run } = useSave();
   const changes = diff(start, f);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF({ ...f, [k]: v });
   return (
@@ -199,7 +214,8 @@ export function StartupEdit(props: {
       footer={
         <>
           <Problem error={error} conflict={conflict} />
-          <button type="button" className={BUTTON} disabled={pending || Object.keys(changes).length === 0}
+          <Notice text={notice} />
+          <button type="button" className={BUTTON} disabled={pending || !!notice || Object.keys(changes).length === 0}
             onClick={() => run(() => saveCrmStartup({ id: props.id, version: props.version, changes: { ...changes, ...(changes.owner_id === 0 ? { owner_id: undefined } : {}) } }))}>
             {pending ? "Saving…" : "Save changes"}
           </button>
@@ -233,6 +249,14 @@ export function StartupEdit(props: {
             <input className={INPUT} value={f.pause_reason} onChange={(e) => set("pause_reason", e.target.value)} />
           </Row>
         ) : null}
+      </div>
+      <div>
+        <Row label="Pitch deck link">
+          <input type="url" className={INPUT} value={f.deck_link} onChange={(e) => set("deck_link", e.target.value)} placeholder="https://" />
+        </Row>
+        <p className="mt-1 text-xs text-navy-500">
+          Investors get this link in new emails and in the portal. In Google Drive, set the file to &quot;Anyone with the link&quot;, or they will be asked to sign in.
+        </p>
       </div>
       <Row label="Notes (team only)">
         <textarea className={`${INPUT} min-h-[72px]`} value={f.notes} onChange={(e) => set("notes", e.target.value)} />

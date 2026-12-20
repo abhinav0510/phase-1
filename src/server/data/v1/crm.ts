@@ -107,6 +107,8 @@ export interface CrmStartupDetail {
     geography: string | null;
     review_flags: string | null;
   } | null;
+  /** The pitch deck link investors get (the hourly deck sync keeps this copy equal to STARTUPS). */
+  deckLink: string | null;
   summary: StartupSummary | null;
   deals: DealBoardRow[];
 }
@@ -120,8 +122,9 @@ export async function crmStartup(db: SupabaseClient, id: number): Promise<CrmSta
     .maybeSingle();
   if (s.error) throw fail("the startup", s.error);
   if (!s.data) return null;
-  const [contacts, profile, summary, deals] = await Promise.all([
+  const [contacts, deck, profile, summary, deals] = await Promise.all([
     db.from("startup_contacts").select("founder_name,email,phone,location,is_primary").eq("startup_id", id).limit(10),
+    db.from("startup_decks").select("deck_link").eq("startup_id", id).maybeSingle(),
     db.from("startup_match_profile")
       .select("active,confirmed,sector_codes,business_model,stage_code,raise_cr,arr_cr,geography,review_flags")
       .eq("startup_id", id).limit(1).maybeSingle(),
@@ -130,12 +133,14 @@ export async function crmStartup(db: SupabaseClient, id: number): Promise<CrmSta
       .order("last_contact_at", { ascending: false, nullsFirst: false }).limit(25),
   ]);
   if (contacts.error) throw fail("startup contacts", contacts.error);
+  if (deck.error) throw fail("the pitch deck link", deck.error);
   if (profile.error) throw fail("the matching profile", profile.error);
   if (summary.error) throw fail("the startup summary", summary.error);
   if (deals.error) throw fail("the startup's deals", deals.error);
   return {
     startup: s.data as CrmStartupDetail["startup"],
     contacts: (contacts.data ?? []) as CrmStartupDetail["contacts"],
+    deckLink: (deck.data as { deck_link: string | null } | null)?.deck_link ?? null,
     profile: (profile.data ?? null) as CrmStartupDetail["profile"],
     summary: (summary.data ?? null) as StartupSummary | null,
     deals: (deals.data ?? []) as DealBoardRow[],

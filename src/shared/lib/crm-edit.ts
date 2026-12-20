@@ -4,7 +4,7 @@
  * answers into plain words and lists what an edit changed.
  */
 
-export type CrmEditResult = { ok: true } | { ok: false; error: string; conflict?: boolean };
+export type CrmEditResult = { ok: true; notice?: string } | { ok: false; error: string; conflict?: boolean };
 
 /** The database's answer as one plain sentence for the person who pressed Save. */
 export function crmEditError(message: string | null | undefined): { error: string; conflict: boolean } {
@@ -39,6 +39,7 @@ export const FIELD_LABEL: Record<string, string> = {
   status: "Status",
   do_not_contact: "Do not contact",
   contact_person: "Contact person",
+  deck_link: "Pitch deck link",
   next_action: "Next action",
   next_due: "Next due",
   is_paused: "Paused",

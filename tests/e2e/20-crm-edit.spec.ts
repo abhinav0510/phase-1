@@ -89,6 +89,44 @@ test.describe("CRM editing", () => {
     await other.close();
   });
 
+  test("startups: the pitch deck link can be changed, and a bad link is refused", async ({ page }) => {
+    await editing(true);
+    await asTeam(page);
+    const id = (await state<{ id: number; name: string }>("startups")).find((s) => s.name === "Demo Alpha Foods")?.id;
+    const deck = async () => (await state<{ startup_id: number; deck_link: string }>("startup_decks")).find((d) => d.startup_id === id)?.deck_link;
+    await page.goto(`/admin/crm/startups?open=${id}`);
+    await expect(page.locator("[data-deck-link]")).toHaveText("https://bit.ly/demo-alpha");
+    const box = page.locator('[data-record-edit="startup"]');
+    await box.getByText("Edit this startup").click();
+    const link = box.getByLabel("Pitch deck link");
+    await expect(link).toHaveValue("https://bit.ly/demo-alpha");
+
+    await link.fill("drive.google.com/my-deck");
+    await box.getByRole("button", { name: "Save changes" }).click();
+    await expect(box.locator("[data-edit-error]")).toContainText("must start with http");
+
+    // Pasted after the old link instead of over it.
+    await link.fill("https://bit.ly/demo-alphahttps://example.test/new-deck");
+    await box.getByRole("button", { name: "Save changes" }).click();
+    await expect(box.locator("[data-edit-error]")).toContainText("two links joined together");
+    expect(await deck()).toBe("https://bit.ly/demo-alpha");
+
+    await link.fill("https://example.test/new-deck");
+    await box.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.locator("[data-deck-link]")).toHaveText("https://example.test/new-deck");
+    await expect(page.locator("[data-history]")).toContainText("Pitch deck link");
+    await expect(page.locator("[data-history]")).toContainText("https://bit.ly/demo-alpha");
+    expect(await deck()).toBe("https://example.test/new-deck");
+
+    // Saved, but the email text could not be matched: the person is told before the page reloads.
+    await box.getByText("Edit this startup").click();
+    await link.fill("https://example.test/no-email-text");
+    await box.getByRole("button", { name: "Save changes" }).click();
+    await expect(box.locator("[data-edit-notice]")).toContainText("email text does not have the new deck link");
+    await box.locator("[data-edit-notice]").getByRole("button", { name: "OK" }).click();
+    await expect(page.locator("[data-deck-link]")).toHaveText("https://example.test/no-email-text");
+  });
+
   test("startups and investors have edit boxes too", async ({ page }) => {
     await editing(true);
     await asTeam(page);

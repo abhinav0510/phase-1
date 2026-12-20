@@ -268,7 +268,15 @@ function crmEdit(fn, args, res) {
     return fail(`invalid: give a reason when pausing a ${table === "deals" ? "deal" : "startup"}`);
   }
   const before = { ...row };
-  Object.assign(row, c, { version: (row.version ?? 1) + 1, updated_at: now });
+  // The deck link is kept in startup_decks, with its own history entry (migration 0018).
+  const { deck_link: deckLink, ...own } = c;
+  Object.assign(row, own, { version: (row.version ?? 1) + 1, updated_at: now });
+  if (deckLink !== undefined) {
+    const deck = (db.startup_decks ?? []).find((d) => d.startup_id === row.id);
+    audit(table, row.id, { deck_link: deck?.deck_link ?? null }, { deck_link: deckLink });
+    if (deck) Object.assign(deck, { deck_link: deckLink, resolved_url: null, drive_file_id: null, link_kind: "external" });
+    else (db.startup_decks ??= []).push({ id: nextId++, startup_id: row.id, sheet_name: row.name, deck_link: deckLink, resolved_url: null, drive_file_id: null, link_kind: "external", synced_at: now, created_at: now });
+  }
   if (c.lifecycle_status === "active" || c.is_paused === false) row.pause_reason = c.pause_reason ?? null;
   if (table === "deals") {
     // The board is a view of the deal: keep it in step.
@@ -276,7 +284,8 @@ function crmEdit(fn, args, res) {
     if (b) Object.assign(b, { next_action: row.next_action ?? b.next_action, next_due: row.next_due ?? b.next_due, is_paused: !!row.is_paused });
   }
   audit(table, row.id, before, row);
-  return send(res, 200, row);
+  // A made-up rule, so a test can see the warning about the ready-made email text.
+  return send(res, 200, { ...row, ...(deckLink !== undefined ? { email_text_differs: deckLink.includes("no-email-text") } : {}) });
 }
 
 // ---------------------------------------------------------------- PostgREST handler

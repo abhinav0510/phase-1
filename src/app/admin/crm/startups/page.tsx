@@ -173,6 +173,14 @@ function StartupPanel({ d, closeHref, authId }: { d: NonNullable<Awaited<ReturnT
           ["Runway", s.runway_months != null ? `${s.runway_months} months` : null],
           ["Mandate signed", formatDate(s.mandate_signed_on)],
           ["Mandate closed", s.mandate_closed_on ? formatDate(s.mandate_closed_on) : null],
+          [
+            "Pitch deck",
+            d.deckLink && /^https?:\/\//i.test(d.deckLink) ? (
+              <a href={d.deckLink} target="_blank" rel="noopener noreferrer" className="break-all underline underline-offset-2" data-deck-link>
+                {d.deckLink}
+              </a>
+            ) : null,
+          ],
         ]}
       />
       {n ? (
@@ -240,7 +248,7 @@ function StartupPanel({ d, closeHref, authId }: { d: NonNullable<Awaited<ReturnT
         authId={authId}
         id={s.id}
         version={s.version ?? 1}
-        current={{ lifecycle_status: s.lifecycle_status, pause_reason: s.pause_reason, bucket: s.bucket, owner_id: s.owner_id ?? null, notes: s.notes }}
+        current={{ lifecycle_status: s.lifecycle_status, pause_reason: s.pause_reason, bucket: s.bucket, owner_id: s.owner_id ?? null, notes: s.notes, deck_link: d.deckLink }}
       />
       <div className="pt-1">
         {/* A plain link: Next.js's client navigation can drop a click into a detail page (see Profiles). */}
