@@ -132,6 +132,9 @@ test.describe("company logo", () => {
 
     const saved = (await state("startup_branding")).find((b) => b.startup_id === ID.zeta);
     expect(saved.logo_path).toContain(String(ID.zeta));
+    // The page itself shows it too, with its message, without the founder reloading.
+    await expect(page.locator('#logo img[src*="/api/founder/logo"]')).toBeVisible();
+    await expect(page.locator("#logo")).toContainText("Logo saved. It now appears across your portal.");
 
     // Founder's answers stay out of startups, and the file is served only through the app.
     const logo = await page.request.get("/api/founder/logo");
@@ -151,6 +154,34 @@ test.describe("company logo", () => {
     await expect.poll(async () => (await state("startup_branding")).find((b) => b.startup_id === ID.zeta)?.logo_path ?? null).toBeNull();
     await page.goto("/dashboard");
     await expect(page.getByTitle("Add your company logo")).toBeVisible();
+  });
+
+  test("saving a logo keeps answers that aren't saved yet, and saving them keeps a picked logo", async ({ page }) => {
+    await asFounder(page, ID.zeta);
+    await page.goto("/profile");
+    const pitch = page.getByLabel("One-line pitch");
+    const png = { name: "logo.png", mimeType: "image/png", buffer: PNG };
+    await pickFile(page, "#logo-file", png);
+    await pitch.fill("Typed but not saved");
+    await page.getByRole("button", { name: /Save logo/i }).click();
+    await expect(page.locator("#logo")).toContainText("Logo saved. Save your answers below");
+    await expect(pitch).toHaveValue("Typed but not saved");
+
+    // The other way round: a picked logo survives saving the answers.
+    await pickFile(page, "#logo-file", png);
+    await expect(page.getByRole("button", { name: /Save logo/i })).toBeVisible();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText(/Your new logo isn't saved yet/).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /Save logo/i })).toBeVisible();
+    await page.getByRole("button", { name: /Save logo/i }).click();
+    await expect(page.locator("#logo")).toContainText("It now appears across your portal.");
+    await expect(pitch).toHaveValue("Typed but not saved");
+
+    // Leave the demo startup without a logo for the tests that follow.
+    await page.locator("#logo").getByRole("button", { name: /Remove/i }).click();
+    await page.locator("#logo").getByRole("button", { name: /Click again/i }).click();
+    await expect(page.locator("#logo")).toContainText("Logo removed.");
+    await expect.poll(async () => (await state("startup_branding")).find((b) => b.startup_id === ID.zeta)?.logo_path ?? null).toBeNull();
   });
 
   test("a founder with no logo gets no file, not someone else's", async ({ page }) => {

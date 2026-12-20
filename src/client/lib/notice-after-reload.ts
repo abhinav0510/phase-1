@@ -14,6 +14,14 @@ export function reloadWithNotice(scope: string, text: string): void {
   window.location.reload();
 }
 
+/**
+ * Whether another part of the page holds work that a reload would lose. Each part marks its root
+ * with data-unsaved="<scope>" while it has something unsaved.
+ */
+export function unsavedElsewhere(scope: string): boolean {
+  return [...document.querySelectorAll<HTMLElement>("[data-unsaved]")].some((el) => el.dataset.unsaved !== scope);
+}
+
 /** The note left before the reload, once; null when there is none. */
 export function takeNotice(scope: string): string | null {
   try {
