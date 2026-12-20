@@ -101,12 +101,24 @@ export function toRupees<T extends string | null | undefined>(text: T): T {
   return out as T;
 }
 
+/**
+ * A yearly revenue in ₹ lakh. Some founders type the full rupee amount into the lakh box, so a figure of
+ * 1,00,000 or more (₹1,000 Cr in lakh) is read as rupees: 5,00,00,000 is ₹5 Cr, not ₹5,00,000 Cr.
+ */
+export const asLakh = (n: number): number => (n >= 1e5 ? Math.round(n / 1e3) / 100 : n);
+
+/** A raise in its usual unit (INR in ₹ Cr, USD in millions), also when the full amount was stored: 5,000,000 dollars is 5. */
+export function inUnit(amount: number, currency: string): number {
+  if (amount < 1e4) return amount;
+  return Math.round((amount / (currency === "USD" ? 1e6 : 1e7)) * 1000) / 1000;
+}
+
 /** The current ask. `ask_amount` is in millions of dollars when `ask_currency` is USD. */
 export function askDisplay(
   s: Pick<Startup, "ask_as_written" | "ask_amount" | "ask_currency" | "ask_current_cr"> | null | undefined,
 ): string {
   if (s?.ask_as_written) return toRupees(s.ask_as_written);
-  if (s?.ask_currency === "USD" && s.ask_amount != null) return formatRupees(s.ask_amount * 1e6 * INR_PER_USD);
+  if (s?.ask_currency === "USD" && s.ask_amount != null) return formatRupees(inUnit(Number(s.ask_amount), "USD") * 1e6 * INR_PER_USD);
   return formatCr(s?.ask_amount ?? s?.ask_current_cr);
 }
 

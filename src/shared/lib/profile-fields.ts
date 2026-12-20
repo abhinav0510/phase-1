@@ -1,4 +1,4 @@
-import { formatRupees, toRupees } from "@/shared/lib/currency";
+import { asLakh, formatRupees, toRupees } from "@/shared/lib/currency";
 import { formatLakh } from "@/shared/lib/utils";
 import type { Startup } from "@/shared/types/db";
 import { SECTOR_GROUPS, SECTORS as SECTOR_CODES, STAGES } from "@/shared/lib/sector-taxonomy";
@@ -197,7 +197,7 @@ export function arrDisplay(
   if (startup?.revenue_inr_l != null) return { value: formatLakh(startup.revenue_inr_l), source: "record", note };
   if (note) return { value: note, source: "note", note: null };
   const own = answers?.revenue_inr_l;
-  if (isFilled(own) && !Number.isNaN(Number(own))) return { value: formatLakh(Number(own)), source: "founder", note: null };
+  if (isFilled(own) && !Number.isNaN(Number(own))) return { value: formatLakh(asLakh(Number(own))), source: "founder", note: null };
   return { value: "—", source: "none", note: null };
 }
 

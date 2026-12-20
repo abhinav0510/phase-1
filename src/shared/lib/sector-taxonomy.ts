@@ -146,6 +146,11 @@ export function sectorLabel(code: string): string {
   return BY_CODE.get(code)?.label ?? humanise(code);
 }
 
+/** The group a sector belongs to ("Health", "Fintech"), or null for a code we don't know. */
+export function sectorGroup(code: string): string | null {
+  return BY_CODE.get(code)?.group ?? null;
+}
+
 export function stageLabel(code: string): string {
   return STAGES.find((s) => s.code === code)?.label ?? humanise(code);
 }

@@ -1,6 +1,6 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
-import { grid, words } from "@/client/components/admin/charts/build";
+import { sectorStage, words } from "@/client/components/admin/charts/build";
 import { ChartCard } from "@/client/components/admin/charts/chart";
 import { Legend, Matrix, Strip } from "@/client/components/admin/charts/marks";
 import { PageHead, Panel } from "@/client/components/admin/ui/kit";
@@ -11,7 +11,6 @@ import { requireAdmin } from "@/server/auth/session";
 import { getStartupFigures, getStartupStatusDistribution, listStartups } from "@/server/data/admin";
 import { COL, colorOf, STARTUP_STATUS_COLOR } from "@/shared/lib/chart-colors";
 import { askDisplay } from "@/shared/lib/currency";
-import { STAGES } from "@/shared/lib/sector-taxonomy";
 import { formatDate } from "@/shared/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -166,7 +165,7 @@ export default async function AdminStartups({
 
   const failed = figures ? null : "Couldn't load the startups for this graph. Reload to try again.";
   const pts = (figures ?? []).flatMap((s) => (s.raise_cr && s.revenue_cr != null ? [{ ...s, raise: s.raise_cr, revenue: s.revenue_cr }] : []));
-  const shape = grid(figures ?? [], (s) => s.sector, (s) => s.stage, { rows: 10, order: STAGES.map((s) => s.label) });
+  const shape = sectorStage(figures ?? []);
   const graphs = (
     <div className="g">
       <ChartCard
@@ -209,7 +208,7 @@ export default async function AdminStartups({
       <ChartCard
         className="c6"
         title="Sector and stage"
-        sub="How many startups sit where"
+        sub="How many startups sit where, by main sector"
         chart={<Matrix rows={shape.rows} cols={shape.cols} cells={shape.cells} />}
         figures={shape.figures}
         empty={failed ?? (shape.cols.length ? null : "No startups yet")}

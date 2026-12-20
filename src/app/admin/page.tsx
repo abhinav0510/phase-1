@@ -1,6 +1,6 @@
 import { Building2, CalendarClock, ChevronRight, ClipboardCheck, FileText, Handshake, KeyRound, Mail, TrendingUp, Users } from "lucide-react";
 import Link from "next/link";
-import { dealFlow, fullDay, grid, growth, perWeek, tally, weekdaysBack, words } from "@/client/components/admin/charts/build";
+import { dealFlow, fullDay, growth, perWeek, sectorStage, tally, weekdaysBack, words } from "@/client/components/admin/charts/build";
 import { ChartCard, Donut } from "@/client/components/admin/charts/chart";
 import { HBars, Matrix, Spark, Strip } from "@/client/components/admin/charts/marks";
 import { Empty, PageHead, Panel, StatTile } from "@/client/components/admin/ui/kit";
@@ -70,7 +70,7 @@ export default async function AdminDashboard() {
     .map(([k, v]) => ({ label: words(k), value: v, color: colorOf(INVESTOR_STATUS_COLOR, k) }));
   const recentPairs = pairs.filter((p) => p.date.slice(0, 10) > weekdays[0]);
   const flow = dealFlow(recentPairs);
-  const shape = grid(figures ?? [], (s) => s.sector, (s) => s.stage);
+  const shape = sectorStage(figures ?? []);
 
   const attention = [
     { label: "Silent startups", value: kpis.startupsSilent, hint: "No recent activity", href: "/admin/startups?status=silent", icon: TrendingUp, tone: "amber" },
@@ -211,7 +211,7 @@ export default async function AdminDashboard() {
         <Panel className="c4" title="Startups by bucket" sub="Priority tiers">
           <HBars rows={bucket} />
         </Panel>
-        <Panel className="c8" title="Sector and stage" sub="How many startups sit where">
+        <Panel className="c8" title="Sector and stage" sub="How many startups sit where, by main sector">
           {shape.cols.length ? <Matrix {...shape} /> : <Empty title="No startups yet" />}
         </Panel>
       </div>

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { founderCodes, parseRaise, raiseCr, resolveStartup, uploadsArrL } from "@/shared/lib/startup-facts";
+import { toCr } from "@/shared/lib/thesis";
+import { sectorStage } from "@/client/components/admin/charts/build";
 import { founderWriteback } from "@/server/data/founder-writeback";
 
 const record = {
@@ -17,6 +19,29 @@ const months = [
   { month: "2026-10", revenue_inr_l: 12, mrr_inr_l: null },
 ];
 
+describe("amounts typed in full rupees or dollars (live data, 20 Dec)", () => {
+  it("reads a revenue typed in rupees as rupees, and leaves lakh alone", () => {
+    const l = (v: string) => resolveStartup(record, { answers: { revenue_inr_l: v }, months: [] }).revenue_inr_l;
+    expect([l("50000000"), l("2500000"), l("9091234"), l("2000"), l("3.5"), l("0")]).toEqual([500, 25, 90.91, 2000, 3.5, 0]);
+  });
+  it("reads a raise stored in full, in either currency", () => {
+    expect(raiseCr({ currency: "USD", amount: 5_000_000 })).toBe(raiseCr({ currency: "USD", amount: 5 }));
+    expect(raiseCr({ currency: "INR", amount: 50_000_000 })).toBe(5);
+    expect(toCr(3_000_000, "USD")).toBe(toCr(3, "USD"));
+    expect(raiseCr({ currency: "INR", amount: 70 })).toBe(70);
+  });
+  it("counts every startup once in the sector and stage graph", () => {
+    const g = sectorStage([
+      { sector: null, stage: null },
+      { sector: null, stage: "Seed" },
+      { sector: "Health", stage: "Pre-seed" },
+    ]);
+    expect(g.cols).toEqual(["Pre-seed", "Seed", "Not set"]);
+    expect(g.rows).toEqual(["Health", "Not set"]);
+    expect(g.cells).toEqual([[1, 0, 0], [0, 1, 1]]);
+  });
+});
+
 describe("founder data is final (26 Nov)", () => {
   it("reads raises the way founders type them", () => {
     expect(parseRaise("INR 5 Cr")).toEqual({ currency: "INR", amount: 5 });
@@ -25,6 +50,7 @@ describe("founder data is final (26 Nov)", () => {
     expect(parseRaise("US$1.5M")).toEqual({ currency: "USD", amount: 1.5 });
     expect(parseRaise("$500K")).toEqual({ currency: "USD", amount: 0.5 });
     expect(parseRaise("open")).toBeNull();
+    expect(parseRaise("$5,000,000")).toEqual({ currency: "USD", amount: 5 });
     expect(raiseCr({ currency: "USD", amount: 1.5 })).toBe(15);
   });
 

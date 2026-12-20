@@ -22,23 +22,24 @@ export const getFounderFacts = cache(async (startupId: number): Promise<FounderF
   return { answers: (profile?.answers ?? null) as Record<string, unknown> | null, months: fin.months };
 });
 
-/** The agents' STARTUP_PROFILE codes for one startup, if synced (migration 017). */
-const getSidanaCodes = cache(async (startupId: number, name: string | null) => {
+/** The agents' STARTUP_PROFILE codes, looked up by startup (migration 017). Finds nothing when they can't be read. */
+export const getSidanaCodes = cache(async () => {
   const admin = createAdminClient();
-  const { data, error } = await admin.from("startup_match_profile").select("startup_id,startup_name,sector_codes,stage_code").limit(2000);
-  if (error || !data) return undefined;
+  const { data } = await admin.from("startup_match_profile").select("startup_id,startup_name,sector_codes,stage_code").limit(2000);
   const key = (v: string | null) => (v ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const rows = data as { startup_id: number | null; startup_name: string; sector_codes: string[] | null; stage_code: string | null }[];
-  const r = rows.find((x) => x.startup_id === startupId) ?? rows.find((x) => key(x.startup_name) === key(name));
-  return r ? { sectorCodes: (r.sector_codes ?? []).map(toCode).filter(Boolean), stageCode: r.stage_code ? toCode(r.stage_code) : null } : undefined;
+  const rows = (data ?? []) as { startup_id: number | null; startup_name: string; sector_codes: string[] | null; stage_code: string | null }[];
+  return (startupId: number, name: string | null) => {
+    const r = rows.find((x) => x.startup_id === startupId) ?? rows.find((x) => key(x.startup_name) === key(name));
+    return r ? { sectorCodes: (r.sector_codes ?? []).map(toCode).filter(Boolean), stageCode: r.stage_code ? toCode(r.stage_code) : null } : undefined;
+  };
 });
 
 /** One startup, resolved. Null when the startup doesn't exist. */
 export const getStartup = cache(async (startupId: number): Promise<ResolvedStartup | null> => {
   const s = await getOwnStartup(startupId);
   if (!s) return null;
-  const [facts, codes] = await Promise.all([getFounderFacts(startupId), getSidanaCodes(startupId, s.name)]);
-  return resolveStartup(s, facts, codes);
+  const [facts, codes] = await Promise.all([getFounderFacts(startupId), getSidanaCodes()]);
+  return resolveStartup(s, facts, codes(startupId, s.name));
 });
 
 /** Every founder's facts at once (lists: investor matches, admin startups). */

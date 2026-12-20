@@ -1,4 +1,4 @@
-import { fullDay, grid, perWeek, tally, words } from "@/client/components/admin/charts/build";
+import { fullDay, perWeek, sectorStage, tally, words } from "@/client/components/admin/charts/build";
 import { ChartCard, Donut } from "@/client/components/admin/charts/chart";
 import { HBars, Legend, Matrix } from "@/client/components/admin/charts/marks";
 import { Note, PageHead } from "@/client/components/admin/ui/kit";
@@ -10,6 +10,7 @@ import {
   getInvestorShapes,
   getMatchStateDistribution,
   getMeetingTimes,
+  getStartupFigures,
   getStartupShapes,
 } from "@/server/data/admin";
 import { BUCKET_COLOR, COL, colorOf, INVESTOR_STATUS_COLOR, STARTUP_STATUS_COLOR } from "@/shared/lib/chart-colors";
@@ -26,13 +27,14 @@ const ranked = (t: Record<string, number>) => Object.entries(t).sort((a, b) => b
 
 export default async function AdminReports() {
   await requireAdmin();
-  const [startups, investors, matchStates, deals, work, meetings] = await Promise.all([
+  const [startups, investors, matchStates, deals, work, meetings, figures] = await Promise.all([
     getStartupShapes(),
     getInvestorShapes(),
     getMatchStateDistribution(),
     getDealSharingData(),
     getDailyWork(90),
     getMeetingTimes(),
+    getStartupFigures(),
   ]);
   const today = istToday(Date.now());
   const emptyOf = (xs: unknown[] | null) => (xs === null ? FAILED : xs.length ? null : NONE);
@@ -45,7 +47,7 @@ export default async function AdminReports() {
   }));
   const buckets = tally(startups ?? [], (s) => s.bucket ?? "UNASSIGNED");
   const bucket = BUCKETS.filter((b) => buckets[b]);
-  const shape = grid(startups ?? [], (s) => s.sector, (s) => s.stage, { rows: 10, cols: 8 });
+  const shape = sectorStage(figures ?? []);
 
   const types = ranked(tally(investors ?? [], (i) => i.type ?? "other")).map(([k, value]) => ({
     label: words(k),
@@ -99,8 +101,8 @@ export default async function AdminReports() {
       </div>
       <ChartCard
         title="Sector and stage"
-        sub="How many startups sit where"
-        empty={startups === null ? FAILED : shape.cols.length ? null : NONE}
+        sub="How many startups sit where, by main sector"
+        empty={figures === null ? FAILED : shape.cols.length ? null : NONE}
         chart={<Matrix rows={shape.rows} cols={shape.cols} cells={shape.cells} />}
       />
     </>

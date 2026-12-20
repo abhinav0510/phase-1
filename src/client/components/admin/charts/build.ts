@@ -1,5 +1,6 @@
 import { CATEGORY_COLOR } from "@/shared/lib/chart-colors";
 import { CATEGORY_LABEL, isResponse, type DealCategory, type DealPair } from "@/shared/lib/deal-sharing";
+import { STAGES } from "@/shared/lib/sector-taxonomy";
 import type { Figures, FlowSpec } from "./types";
 
 /** Turns lists of records into what a graph needs (plain functions, no reads). */
@@ -61,7 +62,9 @@ export function growth(created: (string | null | undefined)[], months: number, t
   });
 }
 
-/** Counts in a grid. Rows and columns are the biggest groups; what is left goes to "Other" (rows) or is dropped (columns). */
+const NOT_SET = "Not set";
+
+/** Counts in a grid. Rows and columns are the biggest groups, with "Not set" last; what is left goes to "Other" (rows) or is dropped (columns). */
 export function grid<T>(
   items: T[],
   row: (_x: T) => (string | null | undefined)[] | string | null | undefined,
@@ -72,7 +75,7 @@ export function grid<T>(
   const pairs = items.flatMap((x) => asList(row(x)).flatMap((r) => asList(col(x)).map((c): [string, string] => [r, c])));
   const top = (i: 0 | 1, n: number) =>
     Object.entries(tally(pairs, (p) => p[i]))
-      .sort((a, b) => b[1] - a[1])
+      .sort((a, b) => Number(a[0] === NOT_SET) - Number(b[0] === NOT_SET) || b[1] - a[1])
       .slice(0, n)
       .map(([k]) => k);
   const allRows = new Set(pairs.map((p) => p[0])).size;
@@ -90,6 +93,10 @@ export function grid<T>(
   }
   return { rows, cols, cells, figures: { head: ["", ...cols], rows: rows.map((r, i) => [r, ...cells[i]]) } };
 }
+
+/** Startups per main sector and stage. Every startup is counted once; one without a sector or stage goes to "Not set". */
+export const sectorStage = (startups: { sector: string | null; stage: string | null }[]) =>
+  grid(startups, (s) => s.sector ?? NOT_SET, (s) => s.stage ?? NOT_SET, { rows: 10, cols: 8, order: STAGES.map((s) => s.label) });
 
 /** Where every shared deal ended up: shared → replied or not → kind of reply. */
 export function dealFlow(pairs: DealPair[], h = 340): { spec: FlowSpec; figures: Figures } {
