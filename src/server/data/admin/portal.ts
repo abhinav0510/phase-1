@@ -101,11 +101,14 @@ export async function getChatTranscript(threadId: number): Promise<{ thread: Adm
 /** Fireflies conclusions (overview) and whether a meeting was booked in the portal, for the admin meetings table. */
 export async function meetingExtras(meetings: { id: number; fireflies_id: string | null; meet_link: string | null }[]): Promise<{
   conclusion: Map<number, string>;
+  /** Fireflies has a record of the call, with or without notes. */
+  recorded: Set<number>;
   portalBooked: Set<number>;
 }> {
   const conclusion = new Map<number, string>();
+  const recorded = new Set<number>();
   const portalBooked = new Set<number>();
-  if (!meetings.length) return { conclusion, portalBooked };
+  if (!meetings.length) return { conclusion, recorded, portalBooked };
   const admin = createAdminClient();
   const ffIds = meetings.map((m) => m.fireflies_id).filter((x): x is string => !!x);
   const links = meetings.map((m) => m.meet_link?.trim()).filter((x): x is string => !!x);
@@ -117,11 +120,14 @@ export async function meetingExtras(meetings: { id: number; fireflies_id: string
   const rows = [...((byId.data ?? []) as MeetingConclusion[]), ...((byFf.data ?? []) as MeetingConclusion[])];
   const portalLinks = new Set(((portal.data ?? []) as { meet_link: string | null }[]).map((p) => p.meet_link?.trim()));
   for (const m of meetings) {
-    const hit = rows.find((r) => r.meeting_id === m.id) ?? rows.find((r) => !!m.fireflies_id && r.ff_id === m.fireflies_id);
-    if (hit?.overview) conclusion.set(m.id, hit.overview);
+    // A call can be recorded twice, once without notes.
+    const hits = rows.filter((r) => r.meeting_id === m.id || (!!m.fireflies_id && r.ff_id === m.fireflies_id));
+    const overview = hits.find((r) => r.overview?.trim())?.overview;
+    if (hits.length || m.fireflies_id) recorded.add(m.id);
+    if (overview) conclusion.set(m.id, overview);
     if (m.meet_link && portalLinks.has(m.meet_link.trim())) portalBooked.add(m.id);
   }
-  return { conclusion, portalBooked };
+  return { conclusion, recorded, portalBooked };
 }
 
 export interface AccessRow extends InvestorPortalAccess {

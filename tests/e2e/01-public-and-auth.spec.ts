@@ -1,4 +1,4 @@
-import { asFounder, asTeam, expect, ID, loginFounder, loginTeam, PASSWORD, restoreUser, test, webhooks } from "./helpers";
+import { asFounder, asTeam, expect, ID, loginFounder, loginTeam, PASSWORD, restoreUser, state, test, webhooks } from "./helpers";
 
 test.describe("public pages", () => {
   test("homepage loads with its sign-in link", async ({ page }) => {
@@ -16,6 +16,8 @@ test.describe("public pages", () => {
     for (const figure of ["Active fundraise", "Active investors", "Active mandates", "Startups supported", "Deal flow meetings / month", "Rounds closed / month"]) {
       await expect(page.getByText(figure, { exact: true })).toBeVisible();
     }
+    const investors = (await state("investors")).length;
+    await expect(page.locator(".hero-stats li", { hasText: "Active investors" }).locator("b")).toHaveText(String(investors));
     for (const section of ["About Sidana Ventures", "Investment Banking", "Investor Network", "How We Work With Investors", "Rakesh Sidana", "Still have questions?"]) {
       await expect(page.getByRole("heading", { name: section })).toBeVisible();
     }

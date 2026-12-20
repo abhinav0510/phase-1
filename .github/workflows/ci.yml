@@ -112,6 +112,8 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/write_only_changes_checks.sql
       - name: Calendar events become meetings
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/meetings_sync_checks.sql
+      - name: Fireflies notes find their meeting
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/meeting_notes_checks.sql
       - name: Sheet loader rules load
         run: psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -f db/loader/transform.sql
       - name: Sheet loader re-run keeps changed replies
