@@ -1,80 +1,50 @@
 import { cn } from "@/shared/lib/utils";
 
-export function Table({ children }: { children: React.ReactNode }) {
+export function Table({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className="scroll-thin overflow-x-auto">
-      <table className="w-full border-collapse text-sm">{children}</table>
+    <div className={cn("scroll", className)}>
+      <table>{children}</table>
     </div>
   );
 }
 
 export function THead({ children }: { children: React.ReactNode }) {
-  return (
-    <thead className="border-b border-navy-50 text-left text-xs font-medium text-navy-400">
-      {children}
-    </thead>
-  );
+  return <thead>{children}</thead>;
 }
 
-export function TH({
-  children,
-  className,
-}: {
-  children?: React.ReactNode;
-  className?: string;
-}) {
+export function TH({ children, className, ...rest }: React.ThHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <th className={cn("whitespace-nowrap px-5 py-3 font-medium", className)}>
+    <th className={className} {...rest}>
       {children}
     </th>
   );
 }
 
 export function TBody({ children }: { children: React.ReactNode }) {
-  return <tbody className="divide-y divide-navy-50">{children}</tbody>;
+  return <tbody>{children}</tbody>;
 }
 
-export function TR({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
+export function TR({ children, className, ...rest }: React.HTMLAttributes<HTMLTableRowElement>) {
   return (
-    <tr className={cn("transition-colors hover:bg-navy-50/50", className)}>
+    <tr className={className} {...rest}>
       {children}
     </tr>
   );
 }
 
-export function TD({
-  children,
-  className,
-}: {
-  children?: React.ReactNode;
-  className?: string;
-}) {
+export function TD({ children, className, ...rest }: React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <td className={cn("whitespace-nowrap px-5 py-3.5 text-navy-700", className)}>
+    <td className={className} {...rest}>
       {children}
     </td>
   );
 }
 
-export function EmptyState({
-  title,
-  message,
-}: {
-  title: string;
-  message?: string;
-}) {
+export function EmptyState({ title, message }: { title: string; message?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-navy-200 bg-navy-50/40 px-6 py-12 text-center">
-      <p className="text-sm font-medium text-navy-700">{title}</p>
-      {message ? (
-        <p className="mt-1 max-w-sm text-xs text-navy-500">{message}</p>
-      ) : null}
+    <div className="empty">
+      <b>{title}</b>
+      {message}
     </div>
   );
 }

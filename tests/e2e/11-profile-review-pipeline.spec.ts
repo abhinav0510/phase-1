@@ -95,14 +95,20 @@ test.describe("founder profile on the startup page", () => {
     const section = page.locator("#founder-profile");
     await expect(section).toContainText("Founder profile");
     await expect(section).toContainText(/\d+ of \d+ details complete/);
-    for (const title of ["company", "team", "financials", "round"]) {
-      await expect(section.locator(`[data-profile-section="${title}"]`)).toBeVisible();
-    }
-    await expect(section.locator('[data-field="one_liner"]')).toContainText("Demo fintech one-liner");
     await expect(section).toContainText("Login ID");
     await expect(section).toContainText("Changed by the founder");
     await expect(section).not.toContainText("Never signed in");
     await expect(section.getByRole("link", { name: /Open review/ })).toHaveAttribute("href", `/admin/profiles/${ID.epsilon}`);
+
+    // The answers are on their own tab, one inner tab per section.
+    await settle(page);
+    await page.getByRole("tab", { name: /^Founder profile/ }).click();
+    const answers = page.locator("[data-profile-answers]");
+    await expect(answers.locator('[data-field="one_liner"]')).toContainText("Demo fintech one-liner");
+    for (const [key, title] of [["company", "Company"], ["team", "Founders & team"], ["financials", "Financials"], ["round", "The round"]]) {
+      await answers.getByRole("tab", { name: title }).click();
+      await expect(answers.locator(`[data-profile-section="${key}"]`)).toBeVisible();
+    }
   });
 
   test("a founder who hasn't started still shows the questions, their emails and the one-time password", async ({ page }) => {
@@ -117,8 +123,11 @@ test.describe("founder profile on the startup page", () => {
     await settle(page);
     const section = page.locator("#founder-profile");
     await expect(section).toContainText("hasn't started their profile yet");
-    await expect(section.locator("[data-field]").first()).toBeVisible();
     await expect(section).toContainText("Still on the one-time password");
+    await page.getByRole("tab", { name: /^Founder profile/ }).click();
+    const answers = page.locator("[data-profile-answers]");
+    await expect(answers).toContainText("hasn't started their profile yet");
+    await expect(answers.locator("[data-field]").first()).toBeVisible();
 
     await page.goto(`/admin/startups/${ID.alpha}`);
     await expect(page.locator("#founder-profile")).toContainText("alpha.founder@demo.test");
@@ -130,6 +139,7 @@ test.describe("deals shared on the startup page", () => {
     await asTeam(page);
     await page.goto(`/admin/startups/${ID.alpha}`);
     await settle(page);
+    await page.getByRole("tab", { name: /^Deals shared/ }).click();
     const deals = page.locator("#deal-shares");
     await expect(deals).toContainText("Deals shared with investors");
     // From the PIPELINE tab, like the founder's dashboard: Demo Capital (two rows, one firm,
@@ -139,7 +149,7 @@ test.describe("deals shared on the startup page", () => {
     await expect(totals).toContainText("Deals shared2");
     await expect(totals).toContainText("Investors interested1");
     await expect(totals).toContainText("Passed1");
-    await expect(deals.locator(".recharts-wrapper")).toHaveCount(1);
+    await expect(deals.locator("[data-chart] svg")).toHaveCount(1);
     const row = (name: RegExp) => deals.locator("tr", { hasText: name });
     await expect(row(/Demo Capital/)).toContainText("Meeting");
     await expect(row(/Demo Capital/)).toContainText("Scheduled");
@@ -158,7 +168,8 @@ test.describe("deals shared on the startup page", () => {
 
   test("a startup with no deals shared says so", async ({ page }) => {
     await asTeam(page);
-    await page.goto(`/admin/startups/${ID.epsilon}`);
+    await page.goto(`/admin/startups/${ID.epsilon}?tab=deals`);
+    await expect(page.locator("#deal-shares")).toBeVisible();
     await expect(page.locator("#deal-shares")).toContainText("hasn't been shared with any investor yet");
   });
 });
@@ -168,6 +179,7 @@ test.describe("meetings on the startup page", () => {
     await asTeam(page);
     await page.goto(`/admin/startups/${ID.alpha}`);
     await settle(page);
+    await page.getByRole("tab", { name: /^Meetings/ }).click();
     const meetings = page.locator("#meetings");
     await expect(meetings.getByRole("tab", { name: /Scheduled 1/ })).toHaveAttribute("aria-selected", "true");
     await expect(meetings.locator("tbody tr")).toHaveCount(1);
@@ -185,9 +197,10 @@ test.describe("meetings on the startup page", () => {
 test.describe("pitch deck on the startup page", () => {
   test("shows the deck link investors receive", async ({ page }) => {
     await asTeam(page);
-    await page.goto(`/admin/startups/${ID.alpha}`);
+    await page.goto(`/admin/startups/${ID.alpha}?tab=docs`);
+    await expect(page.locator("[data-deck]")).toBeVisible();
     await expect(page.locator("[data-deck]")).toContainText("https://bit.ly/demo-alpha");
-    await page.goto(`/admin/startups/${ID.gamma}`);
+    await page.goto(`/admin/startups/${ID.gamma}?tab=docs`);
     await expect(page.locator("[data-deck]")).toContainText("No deck link in the sheet");
   });
 });

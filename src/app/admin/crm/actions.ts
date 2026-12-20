@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/server/auth/session";
 import { createAdminClient } from "@/server/integrations/supabase/admin";
-import { crmEditError, type CrmEditResult } from "@/shared/lib/crm-edit";
+import { crmEditError, NAME_LISTS, nameListProblem, type CrmEditResult } from "@/shared/lib/crm-edit";
 import { createFounderLogin } from "@/server/auth/founder-login";
-import { getCrmEditAccess } from "@/server/data/admin";
+import { getCrmEditAccess, listNames } from "@/server/data/admin";
 
 /**
  * Saving edits from the CRM. Each action checks the session, then calls one database function with
@@ -36,6 +36,15 @@ const SettingSchema = z.object({
 export async function saveCrmSetting(raw: unknown): Promise<CrmEditResult> {
   const p = SettingSchema.safeParse(raw);
   if (!p.success) return bad(p.error);
+  const kind = NAME_LISTS[p.data.key];
+  if (kind) {
+    await requireAdmin();
+    if (!Array.isArray(p.data.value)) return { ok: false, error: "Invalid change." };
+    const real = await listNames(kind);
+    if (!real) return { ok: false, error: `The list of ${kind} couldn't be read. Try again.` };
+    const problem = nameListProblem(kind, p.data.value.map(String), real.map((r) => r.name));
+    if (problem) return { ok: false, error: problem };
+  }
   return call("crm_set_setting", { p_key: p.data.key, p_value: p.data.value, p_expected: p.data.expected });
 }
 

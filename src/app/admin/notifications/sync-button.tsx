@@ -27,19 +27,16 @@ export function SyncContactsButton() {
   }
 
   return (
-    <div className="space-y-2">
-      <button
-        type="button"
-        onClick={run}
-        disabled={pending}
-        className="inline-flex items-center gap-2 rounded-lg border border-navy-200 px-3 py-1.5 text-xs font-semibold text-navy-800 hover:bg-navy-50 disabled:opacity-60"
-      >
-        <RefreshCw className={`h-3.5 w-3.5 ${pending ? "animate-spin" : ""}`} />
+    <div className="row">
+      {msg ? (
+        <p role="status" className={msg.ok ? "ok" : "bad"}>
+          {msg.text}
+        </p>
+      ) : null}
+      <button type="button" className="btn s" onClick={run} disabled={pending}>
+        <RefreshCw className={pending ? "ic spin" : "ic"} aria-hidden />
         {pending ? "Syncing from Founders Info…" : "Sync now"}
       </button>
-      {msg ? (
-        <p className={`text-xs ${msg.ok ? "text-emerald-700" : "text-red-600"}`}>{msg.text}</p>
-      ) : null}
     </div>
   );
 }

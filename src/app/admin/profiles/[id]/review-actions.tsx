@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, MessageSquareWarning } from "lucide-react";
+import { Note } from "@/client/components/admin/ui/kit";
 import { reviewProfile } from "../actions";
 import type { ProfileStatus } from "@/shared/types/db";
 
@@ -30,13 +31,9 @@ export function ReviewActions({ startupId, status }: { startupId: number; status
   }
 
   return (
-    <div className="space-y-3">
-      {status === "draft" ? (
-        <p className="text-xs text-navy-500">
-          The founder hasn&apos;t submitted this yet. You can still approve it or leave a note.
-        </p>
-      ) : null}
-      <label htmlFor="review-note" className="block text-xs font-semibold uppercase tracking-wide text-navy-400">
+    <div>
+      {status === "draft" ? <Note>The founder hasn&apos;t submitted this yet. You can still approve it or leave a note.</Note> : null}
+      <label htmlFor="review-note" className="f" style={{ marginTop: 12 }}>
         Note to the founder (required when asking for changes)
       </label>
       <textarea
@@ -46,33 +43,20 @@ export function ReviewActions({ startupId, status }: { startupId: number; status
         maxLength={1000}
         onChange={(e) => setNote(e.target.value)}
         placeholder="e.g. Please add your ARR basis and the amount already committed."
-        className="w-full rounded-lg border border-navy-200 px-3 py-2 text-sm outline-none focus:border-navy-500"
+        style={{ marginTop: 4 }}
       />
       {msg ? (
-        <p
-          role="status"
-          className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}
-        >
+        <Note role="status" tone={msg.ok ? "ok" : "bad"}>
           {msg.text}
-        </p>
+        </Note>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => decide("approve")}
-          disabled={pending}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-navy-900 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
-        >
-          <CheckCircle2 className="h-4 w-4" />
+      <div className="row" style={{ marginTop: 12 }}>
+        <button type="button" onClick={() => decide("approve")} disabled={pending} className="btn p">
+          <CheckCircle2 className="ic" aria-hidden />
           Approve
         </button>
-        <button
-          type="button"
-          onClick={() => decide("changes")}
-          disabled={pending || note.trim().length < 3}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-navy-200 px-4 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50"
-        >
-          <MessageSquareWarning className="h-4 w-4" />
+        <button type="button" onClick={() => decide("changes")} disabled={pending || note.trim().length < 3} className="btn">
+          <MessageSquareWarning className="ic" aria-hidden />
           Request changes
         </button>
       </div>

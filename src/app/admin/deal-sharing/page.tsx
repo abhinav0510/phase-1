@@ -1,20 +1,11 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { Card, CardBody, CardHeader, StatCard } from "@/client/components/admin/ui/card";
+import { Note, PageHead, Panel, StatTile } from "@/client/components/admin/ui/kit";
+import { Tabs } from "@/client/components/admin/ui/tabs";
 import { requireAdmin } from "@/server/auth/session";
 import { getDealSharingData } from "@/server/data/admin";
-import {
-  categorizedPairs,
-  dailySeries,
-  istToday,
-  nz,
-  periodPairs,
-  resolvePeriod,
-  totalsFor,
-} from "@/shared/lib/deal-sharing";
+import { categorizedPairs, istToday, nz, periodPairs, resolvePeriod, totalsFor } from "@/shared/lib/deal-sharing";
 import { formatDateTime } from "@/shared/lib/utils";
+import { SharingGraphs } from "./_components/graphs";
 import { PeriodPicker } from "./_components/period-picker";
-import { DailyChart } from "./_components/daily-chart";
 import { SharesTable, type ShareRow } from "./_components/shares-table";
 
 export const dynamic = "force-dynamic";
@@ -22,8 +13,6 @@ export const dynamic = "force-dynamic";
 /** A sync runs every 15 minutes; past this the figures may be behind the sheet. */
 const STALE_MINUTES = 45;
 
-const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const dayLabel = (d: string) => `${Number(d.slice(8, 10))} ${SHORT[Number(d.slice(5, 7)) - 1]}`;
 const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "—");
 
 export default async function DealSharingPage({
@@ -39,18 +28,14 @@ export default async function DealSharingPage({
   const data = await getDealSharingData();
 
   const header = (
-    <div className="space-y-4">
-      <Link href="/admin" className="inline-flex items-center gap-1 text-sm text-navy-500 hover:text-navy-800">
-        <ArrowLeft className="h-4 w-4" /> Back to dashboard
-      </Link>
-      <div>
-        <h2 className="text-xl font-semibold text-navy-900">Deal sharing</h2>
-        <p className="text-sm text-navy-500">
-          Deals shared with investors and how they responded, counted from the Pilot sheet&apos;s PIPELINE tab the same way as the daily deal report.
-        </p>
-      </div>
+    <>
+      <PageHead
+        title="Deal sharing"
+        sub="Deals shared with investors and how they responded, counted from the Pilot sheet's PIPELINE tab the same way as the daily deal report."
+        back={{ href: "/admin", label: "Back to dashboard" }}
+      />
       <PeriodPicker kind={period.kind} day={period.kind === "day" ? period.from : ""} month={period.kind === "pickmonth" ? period.from.slice(0, 7) : ""} today={today} />
-    </div>
+    </>
   );
 
   if (data.state !== "ready") {
@@ -62,16 +47,12 @@ export default async function DealSharingPage({
       read_failed: "Couldn't read the PIPELINE mirror right now. Reload to try again.",
     }[data.state];
     return (
-      <div className="space-y-6">
+      <>
         {header}
-        <Card>
-          <CardBody>
-            <p className="text-sm text-navy-600" role="status" data-sync-state={data.state}>
-              {why}
-            </p>
-          </CardBody>
-        </Card>
-      </div>
+        <Note tone={data.state === "read_failed" ? "bad" : "warn"} role="status" data-sync-state={data.state}>
+          {why}
+        </Note>
+      </>
     );
   }
 
@@ -91,71 +72,67 @@ export default async function DealSharingPage({
     rows: p.rows,
     dealIds: p.dealIds,
   }));
-  const series = period.kind === "today" || period.kind === "day" ? null : dailySeries(pairs, period).map((d) => ({ ...d, label: dayLabel(d.day) }));
-
   const synced = data.lastOk!;
   const ageMin = Math.round((now - Date.parse(synced.finishedAt)) / 60000);
   const lastFailed = data.lastRun && !data.lastRun.ok && data.lastRun.startedAt > synced.startedAt;
 
+  const late = ageMin > STALE_MINUTES;
+  const syncText = (
+    <>
+      Synced from the PIPELINE tab {formatDateTime(synced.finishedAt)} ({synced.rowsRead.toLocaleString("en-IN")} sheet rows).
+      {late ? ` That was ${ageMin} minutes ago, so the newest shares may be missing.` : ""}
+      {lastFailed ? ` The latest sync failed: ${data.lastRun!.error ?? "unknown error"}.` : ""}
+    </>
+  );
+  const oneDay = period.kind === "today" || period.kind === "day";
+
   return (
-    <div className="space-y-6">
+    <>
       {header}
+      {late || lastFailed ? (
+        <Note tone="warn" role="status" data-sync-status="">
+          {syncText}
+        </Note>
+      ) : (
+        <p className="sub" role="status" data-sync-status="">
+          {syncText}
+        </p>
+      )}
 
-      <p
-        role="status"
-        data-sync-status
-        className={
-          ageMin > STALE_MINUTES || lastFailed
-            ? "rounded-xl bg-amber-50 px-4 py-2 text-xs text-amber-800"
-            : "rounded-xl bg-navy-50/60 px-4 py-2 text-xs text-navy-600"
-        }
-      >
-        Synced from the PIPELINE tab {formatDateTime(synced.finishedAt)} ({synced.rowsRead.toLocaleString("en-IN")} sheet rows).
-        {ageMin > STALE_MINUTES ? ` That was ${ageMin} minutes ago, so the newest shares may be missing.` : ""}
-        {lastFailed ? ` The latest sync failed: ${data.lastRun!.error ?? "unknown error"}.` : ""}
-      </p>
-
-      <section aria-label={`Totals for ${period.label}`} data-totals>
-        <h3 className="mb-3 text-sm font-semibold text-navy-800">{period.label}</h3>
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <div data-tile="shares" className="flex [&>div]:w-full">
-            <StatCard
-              tone="blue"
-              label="Deals shared"
-              value={t.shares}
-              hint={t.rowShares !== t.shares ? `${t.rowShares} sheet rows (some shared again)` : `${t.startups} startups · ${t.investors} investors`}
-            />
-          </div>
-          <div data-tile="responses" className="flex [&>div]:w-full">
-            <StatCard tone="lavender" label="Responses" value={t.responses} hint={`${pct(t.responses, t.shares)} of deals shared`} />
-          </div>
-          <div data-tile="interested" className="flex [&>div]:w-full">
-            <StatCard tone="mint" label="Interested / meeting" value={t.interested + t.meetings} hint={`${t.interested} interested · ${t.meetings} meeting`} />
-          </div>
-          <div data-tile="passed" className="flex [&>div]:w-full">
-            <StatCard tone="cream" label="Passed" value={t.passed} hint={`${t.noReply} no reply yet`} />
-          </div>
+      <section aria-label={`Totals for ${period.label}`} data-totals style={{ margin: "12px 0 16px" }}>
+        <h2 style={{ fontSize: 17, fontWeight: 650, marginBottom: 10 }}>{period.label}</h2>
+        <div className="tiles min-[681px]:!grid-cols-4">
+          <StatTile
+            data-tile="shares"
+            label="Deals shared"
+            value={t.shares}
+            detail={t.rowShares !== t.shares ? `${t.rowShares} sheet rows (some shared again)` : `${t.startups} startups · ${t.investors} investors`}
+          />
+          <StatTile data-tile="responses" label="Responses" value={t.responses} detail={`${pct(t.responses, t.shares)} of deals shared`} />
+          <StatTile data-tile="interested" label="Interested / meeting" value={t.interested + t.meetings} detail={`${t.interested} interested · ${t.meetings} meeting`} />
+          <StatTile data-tile="passed" label="Passed" value={t.passed} detail={`${t.noReply} no reply yet`} />
         </div>
       </section>
 
-      {series ? (
-        <Card>
-          <CardHeader title="Deals shared per day" subtitle={period.label} />
-          <CardBody>
-            <DailyChart data={series} />
-          </CardBody>
-        </Card>
-      ) : null}
-
-      <Card>
-        <CardHeader
-          title={period.kind === "today" || period.kind === "day" ? `Deals shared on ${period.label.replace(/^Today, /, "")}` : "Deals shared"}
-          subtitle="One row per startup and investor firm, with the investor's response from the sheet"
-        />
-        <CardBody className="p-0 pt-2">
-          <SharesTable rows={rows} showDate={period.from !== period.to} />
-        </CardBody>
-      </Card>
-    </div>
+      <Tabs
+        label="Deal sharing"
+        items={[
+          {
+            key: "deals",
+            label: "Deals",
+            count: rows.length,
+            content: (
+              <Panel
+                title={oneDay ? `Deals shared on ${period.label.replace(/^Today, /, "")}` : "Deals shared"}
+                sub="One row per startup and investor firm, with the investor's response from the sheet"
+              >
+                <SharesTable rows={rows} showDate={period.from !== period.to} />
+              </Panel>
+            ),
+          },
+          { key: "graphs", label: "Graphs", content: <SharingGraphs pairs={pairs} list={list} period={period} today={today} /> },
+        ]}
+      />
+    </>
   );
 }

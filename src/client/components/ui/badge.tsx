@@ -23,7 +23,9 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
+        // "b" and the tone name are the admin panel's own look (admin.css); they do nothing elsewhere
+        "b inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
+        tone,
         TONES[tone],
         className,
       )}

@@ -1,103 +1,78 @@
-import Link from "next/link";
-import { Card, CardBody } from "@/client/components/admin/ui/card";
-import { Table, THead, TH, TBody, TR, TD, EmptyState } from "@/client/components/admin/ui/table";
+import { FileText } from "lucide-react";
+import { Empty, PageHead, Panel } from "@/client/components/admin/ui/kit";
 import { requireAdmin } from "@/server/auth/session";
 import { getChatTranscript, listChatThreads } from "@/server/data/admin";
-import { formatDateTime } from "@/shared/lib/utils";
+import { cn, formatDateTime } from "@/shared/lib/utils";
+import { ChatList } from "./chat-list";
 
 export const dynamic = "force-dynamic";
 
-/** Every investor–founder chat, read-only (clause 2.11). ?thread=<id> opens one transcript. */
+/** Every investor–founder chat, read-only (clause 2.11). ?thread=<id> opens one transcript; without it, the latest. */
 export default async function AdminChats({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireAdmin();
   const sp = await searchParams;
   const { rows, ready } = await listChatThreads();
-  const threadId = Number(sp.thread ?? "");
-  const open = Number.isInteger(threadId) && threadId > 0 ? await getChatTranscript(threadId) : null;
+  const wanted = Number(sp.thread ?? "");
+  const current = rows.find((t) => t.id === wanted) ?? rows[0];
+  const open = current ? await getChatTranscript(current.id) : null;
 
   return (
-    <div className="space-y-4">
-      {open ? (
-        <Card>
-          <CardBody>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs text-navy-500">Transcript · read-only</p>
-                <h2 className="text-lg font-semibold text-navy-900">
-                  {open.thread.startup_name} ↔ {open.thread.investor_name}
-                </h2>
-              </div>
-              <Link href="/admin/chats" className="rounded-lg border border-navy-200 px-3 py-1.5 text-sm text-navy-600 hover:bg-navy-50">
-                Close
-              </Link>
-            </div>
-            {open.messages.length ? (
-              <ol className="space-y-3">
-                {open.messages.map((m) => (
-                  <li key={m.id} className="rounded-xl bg-navy-50/60 px-4 py-3">
-                    <p className="text-xs text-navy-500">
-                      <b className="text-navy-800">{m.sender_role === "system" ? "Sidana Ventures (automatic)" : m.sender_role === "founder" ? open.thread.startup_name : open.thread.investor_name}</b> ({m.sender_role}) ·{" "}
-                      {formatDateTime(m.created_at)}
-                    </p>
-                    {m.body ? <p className="mt-1 whitespace-pre-line text-sm text-navy-800">{m.body}</p> : null}
-                    {m.attachment_path ? (
-                      <a href={`/api/chat/attachment/${m.id}?download=1`} className="mt-1 inline-block text-sm font-medium text-ocean-700 underline">
-                        Attachment: {m.attachment_name ?? "file"}
-                      </a>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <EmptyState title="No messages in this thread yet" />
-            )}
-          </CardBody>
-        </Card>
-      ) : null}
-
-      <Card>
-        <CardBody className="p-0">
-          <div className="px-5 py-3 text-xs text-navy-500">{rows.length} chats</div>
-          {!ready ? (
-            <div className="p-5">
-              <EmptyState title="Chat tables not created yet" message="Run MIGRATIONS/015-chat.sql in Supabase." />
-            </div>
-          ) : rows.length === 0 ? (
-            <div className="p-5">
-              <EmptyState title="No investor–founder chats yet" />
-            </div>
-          ) : (
-            <Table>
-              <THead>
-                <tr>
-                  <TH>Startup</TH>
-                  <TH>Investor</TH>
-                  <TH>Messages</TH>
-                  <TH>Last message</TH>
-                  <TH>When</TH>
-                  <TH>Transcript</TH>
-                </tr>
-              </THead>
-              <TBody>
-                {rows.map((t) => (
-                  <TR key={t.id}>
-                    <TD className="font-medium text-navy-800">{t.startup_name}</TD>
-                    <TD className="text-navy-500">{t.investor_name}</TD>
-                    <TD className="text-navy-500">{t.message_count}</TD>
-                    <TD className="max-w-[320px] truncate text-navy-500">{t.last_body ?? "—"}</TD>
-                    <TD className="text-navy-500">{formatDateTime(t.last_message_at)}</TD>
-                    <TD>
-                      <Link href={`/admin/chats?thread=${t.id}`} className="rounded-lg border border-navy-200 px-3 py-1 text-xs text-navy-600 hover:bg-navy-50">
-                        Read
-                      </Link>
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          )}
-        </CardBody>
-      </Card>
-    </div>
+    <>
+      <PageHead title="Investor chats" sub={`${rows.length} chats`} />
+      {!ready ? (
+        <Panel>
+          <Empty title="Chat tables not created yet" message="Run MIGRATIONS/015-chat.sql in Supabase." />
+        </Panel>
+      ) : rows.length === 0 ? (
+        <Panel>
+          <Empty title="No investor–founder chats yet" />
+        </Panel>
+      ) : (
+        <div className="split">
+          <ChatList
+            openId={open?.thread.id ?? null}
+            items={rows.map((t) => ({
+              id: t.id,
+              startup: t.startup_name,
+              investor: t.investor_name,
+              messages: t.message_count,
+              last: t.last_body ?? "—",
+              when: formatDateTime(t.last_message_at),
+            }))}
+          />
+          {open ? (
+            <Panel title={`${open.thread.startup_name} ↔ ${open.thread.investor_name}`} sub="Transcript · read-only">
+              {open.messages.length ? (
+                <ol>
+                  {open.messages.map((m) => (
+                    <li key={m.id} className={cn("msg [overflow-wrap:anywhere]", m.sender_role)}>
+                      <small>
+                        <b>
+                          {m.sender_role === "system"
+                            ? "Sidana Ventures (automatic)"
+                            : m.sender_role === "founder"
+                              ? open.thread.startup_name
+                              : open.thread.investor_name}
+                        </b>{" "}
+                        ({m.sender_role}) · {formatDateTime(m.created_at)}
+                      </small>
+                      {m.body ? <p className="whitespace-pre-line">{m.body}</p> : null}
+                      {m.attachment_path ? (
+                        <a href={`/api/chat/attachment/${m.id}?download=1`} className="btn s mt-1.5 max-w-full !whitespace-normal">
+                          <FileText className="ic" aria-hidden />
+                          Attachment: {m.attachment_name ?? "file"}
+                        </a>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <Empty title="No messages in this thread yet" />
+              )}
+            </Panel>
+          ) : null}
+        </div>
+      )}
+    </>
   );
 }

@@ -23,7 +23,8 @@ export type NavIcon =
   | "mail"
   | "announce"
   | "chat"
-  | "activity";
+  | "activity"
+  | "access";
 
 export interface NavItem {
   label: string;
@@ -42,24 +43,55 @@ export const FOUNDER_NAV: NavItem[] = [
   { label: "Settings", href: "/settings", icon: "settings" },
 ];
 
-export const ADMIN_NAV: NavItem[] = [
-  { label: "Dashboard", href: "/admin", icon: "dashboard" },
-  { label: "CRM", href: "/admin/crm", icon: "crm" },
-  { label: "Startups", href: "/admin/startups", icon: "startup" },
-  { label: "Investors", href: "/admin/investors", icon: "investors" },
-  { label: "Matches", href: "/admin/matches", icon: "matches" },
-  { label: "Profile Reviews", href: "/admin/profiles", icon: "users" },
-  { label: "Meetings", href: "/admin/meetings", icon: "meetings" },
-  { label: "Deal Sharing", href: "/admin/deal-sharing", icon: "shares" },
-  { label: "Investor Chats", href: "/admin/chats", icon: "chat" },
-  { label: "Portal Activity", href: "/admin/activity", icon: "activity" },
-  { label: "Investor Access", href: "/admin/portal-access", icon: "investors" },
-  { label: "Documents", href: "/admin/documents", icon: "documents" },
-  { label: "Users & Access", href: "/admin/users", icon: "users" },
-  { label: "Email Startups", href: "/admin/notifications", icon: "mail" },
-  { label: "Announcements", href: "/admin/announcements", icon: "announce" },
-  { label: "Reports", href: "/admin/reports", icon: "reports" },
-  { label: "Settings", href: "/admin/settings", icon: "settings" },
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+/** The admin menu, in labelled groups. */
+export const ADMIN_MENU: NavGroup[] = [
+  {
+    label: "Overview",
+    items: [
+      { label: "Dashboard", href: "/admin", icon: "dashboard" },
+      { label: "Reports", href: "/admin/reports", icon: "reports" },
+    ],
+  },
+  {
+    label: "Deal flow",
+    items: [
+      { label: "CRM", href: "/admin/crm", icon: "crm" },
+      { label: "Deal Sharing", href: "/admin/deal-sharing", icon: "shares" },
+      { label: "Matches", href: "/admin/matches", icon: "matches" },
+      { label: "Meetings", href: "/admin/meetings", icon: "meetings" },
+      { label: "Investor Chats", href: "/admin/chats", icon: "chat" },
+    ],
+  },
+  {
+    label: "People",
+    items: [
+      { label: "Startups", href: "/admin/startups", icon: "startup" },
+      { label: "Investors", href: "/admin/investors", icon: "investors" },
+      { label: "Profile Reviews", href: "/admin/profiles", icon: "users" },
+      { label: "Documents", href: "/admin/documents", icon: "documents" },
+    ],
+  },
+  {
+    label: "Messages",
+    items: [
+      { label: "Email Startups", href: "/admin/notifications", icon: "mail" },
+      { label: "Announcements", href: "/admin/announcements", icon: "announce" },
+    ],
+  },
+  {
+    label: "Admin",
+    items: [
+      { label: "Investor Access", href: "/admin/portal-access", icon: "access" },
+      { label: "Portal Activity", href: "/admin/activity", icon: "activity" },
+      { label: "Users & Access", href: "/admin/users", icon: "profile" },
+      { label: "Settings", href: "/admin/settings", icon: "settings" },
+    ],
+  },
 ];
 
 export const INVESTOR_NAV: NavItem[] = [

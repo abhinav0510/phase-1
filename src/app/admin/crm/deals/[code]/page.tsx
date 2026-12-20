@@ -1,8 +1,9 @@
+import { CalendarClock } from "lucide-react";
 import { notFound } from "next/navigation";
-import { RecordEdit } from "../../record-edit";
-import { ArrowLeft } from "lucide-react";
-import { Card, CardHeader, CardBody } from "@/client/components/admin/ui/card";
-import { Table, THead, TH, TBody, TR, TD, EmptyState } from "@/client/components/admin/ui/table";
+import { DEAL_STATUS_TONE, EVENT_TONE, Facts, ist, type Tone } from "@/client/components/admin/crm/ui";
+import { Empty, Note, Panel } from "@/client/components/admin/ui/kit";
+import { Table, THead, TH, TBody, TR, TD } from "@/client/components/admin/ui/table";
+import { Tabs } from "@/client/components/admin/ui/tabs";
 import { Badge } from "@/client/components/ui/badge";
 import { requireAdmin } from "@/server/auth/session";
 import { getCrmDeal } from "@/server/data/admin";
@@ -16,46 +17,20 @@ import {
   isFromUs,
   stepLabel,
 } from "@/shared/lib/deal-timeline";
+import { BackLink } from "../../back-link";
+import { recordTabs } from "../../record-edit";
 
 export const dynamic = "force-dynamic";
 
-const STATUS_TONE: Record<string, "green" | "blue" | "violet" | "amber" | "red" | "gray"> = {
-  active: "blue",
-  replied: "violet",
-  interested: "green",
-  meeting: "green",
-  passed: "red",
-  bounced: "red",
-  closed: "gray",
-};
-
-const EVENT_TONE: Record<string, "green" | "blue" | "violet" | "amber" | "red" | "gray"> = {
-  shared: "blue",
-  followup_sent: "gray",
-  reply: "violet",
-  interested: "green",
-  meeting_booked: "green",
-  meeting_held: "green",
-  passed: "red",
-  bounced: "red",
-  paused: "amber",
-  resumed: "amber",
-};
-
-const MESSAGE_TONE: Record<string, "green" | "blue" | "amber" | "red" | "gray"> = {
+const MESSAGE_TONE: Record<string, Tone> = {
   sent: "green",
   queued: "blue",
   held: "amber",
   failed: "red",
 };
 
-/** A time in IST, e.g. "16 Dec 2026, 12:12". */
-function ist(at: string | null | undefined): string {
-  if (!at) return "—";
-  const d = new Date(at);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
-}
+/** Cancelled or missed: by its status, or by the calendar title ("Canceled: …"). */
+const isOff = (m: { status: string | null; notes: string | null }) => /^(cancell?ed|no_show)$/i.test(m.status ?? "") || /^cancell?ed\b/i.test(m.notes ?? "");
 
 /**
  * One deal, read-only (DELIVERY-PHASES Phase 3: CRM read-only screens). Everything the database holds
@@ -68,220 +43,244 @@ export default async function CrmDealPage({ params }: { params: Promise<{ code: 
   const deal = await getCrmDeal(decodeURIComponent(code));
   if (!deal) notFound();
   const { board: b, record: r, contacts, messages, events, mail, meetings } = deal;
+  const { tabs: editTabs } = await recordTabs(
+    {
+      kind: "deal",
+      authId: session.authId,
+      id: b.deal_id,
+      code: b.deal_code,
+      version: r.version ?? 1,
+      current: { next_action: b.next_action, next_due: b.next_due, notes: r.notes, is_paused: !!b.is_paused, pause_reason: r.pause_reason },
+    },
+    "Change history",
+  );
 
   const facts: [string, React.ReactNode][] = [
-    ["Owner", b.owner_name ?? "—"],
-    ["Match", r.match_type ?? "—"],
-    ["Channel", r.channel ?? "—"],
+    ["Owner", b.owner_name],
+    ["Match", r.match_type],
+    ["Channel", r.channel],
     ["First shared", formatDate(b.first_shared_at)],
-    ["Last contact", b.last_contact_at ? `${formatDate(b.last_contact_at)} · ${b.days_since_contact ?? "?"} days ago` : "—"],
-    ["Stage", r.current_stage ?? "—"],
-    ["Next action", b.next_action ?? "—"],
+    ["Last contact", b.last_contact_at ? `${formatDate(b.last_contact_at)} · ${b.days_since_contact ?? "?"} days ago` : null],
+    ["Stage", r.current_stage],
+    ["Next action", b.next_action],
     [
       "Next due",
       b.next_due ? (
-        <span className={b.is_active && b.days_overdue ? "font-medium text-red-600" : undefined}>
+        <span className={b.is_active && b.days_overdue ? "late" : undefined}>
           {formatDate(b.next_due)}
           {b.is_active && b.days_overdue ? ` · ${b.days_overdue}d late` : ""}
         </span>
-      ) : (
-        "—"
-      ),
+      ) : null,
     ],
-    ["Next email", b.next_message_step ? `${stepLabel(b.next_message_step)} · ${formatDate(b.next_message_on)}` : "—"],
-    ["Investor's response", r.response_text ? `${r.response_text}${r.response_kind ? ` (${r.response_kind.replace(/_/g, " ")})` : ""}` : (r.response_kind ?? "—")],
-    ["Pass reason", r.pass_reason ?? "—"],
-    ["Committed", r.committed_cr != null ? `INR ${r.committed_cr} Cr` : "—"],
+    ["Next email", b.next_message_step ? `${stepLabel(b.next_message_step)} · ${formatDate(b.next_message_on)}` : null],
+    ["Investor's response", r.response_text ? `${r.response_text}${r.response_kind ? ` (${r.response_kind.replace(/_/g, " ")})` : ""}` : r.response_kind],
+    ["Pass reason", r.pass_reason],
+    ["Committed", r.committed_cr != null ? `INR ${r.committed_cr} Cr` : null],
   ];
 
-  return (
-    <div className="space-y-4">
-      {/* Plain links on this page: Next.js's client navigation can drop these clicks when a
-          background prefetch was cancelled (the same fix as on Profiles). */}
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-      <a href="/admin/crm/deals" className="inline-flex items-center gap-1 text-sm text-navy-500 hover:text-navy-800">
-        <ArrowLeft className="h-4 w-4" /> Back to deals
-      </a>
+  const happened = (kind: string) => events.some((e) => e.kind === kind);
+  const meeting = b.status === "meeting" || happened("meeting_booked") || happened("meeting_held") || meetings.some((m) => m.held || !isOff(m));
+  const reach: [string, boolean][] = [
+    ["Matched", true],
+    ["Shared", !!b.first_shared_at || messages.some((m) => m.step === "initial" && m.status === "sent")],
+    ["Replied", b.replied],
+    ["Interested", b.status === "interested" || happened("interested") || r.response_kind === "interested"],
+    ["Meeting", meeting],
+  ];
 
-      <Card>
-        <CardBody className="space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="font-mono text-xs text-navy-500">{b.deal_code}</p>
-              <h1 className="text-lg font-semibold text-navy-900">
-                <a href={`/admin/crm/startups?view=all&open=${b.startup_id}`} className="hover:underline">
-                  {b.startup_name}
-                </a>{" "}
-                <span className="text-navy-400">×</span>{" "}
-                <a href={`/admin/crm/investors?open=${b.investor_id}`} className="hover:underline">
-                  {b.investor_name}
-                </a>
-              </h1>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5" data-deal-badges>
-              <Badge tone={STATUS_TONE[b.status] ?? "gray"}>{b.status}</Badge>
-              {b.is_active ? <Badge tone="blue">active</Badge> : <Badge tone="gray">not active</Badge>}
-              {b.is_paused ? <Badge tone="amber">paused</Badge> : null}
-              {b.replied ? <Badge tone="violet">replied</Badge> : null}
-            </div>
-          </div>
-          {b.is_paused && r.pause_reason ? (
-            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Paused: {r.pause_reason}</p>
-          ) : null}
-          <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3" data-deal-facts>
-            {facts.map(([label, value]) => (
-              <div key={label}>
-                <dt className="text-xs font-medium text-navy-500">{label}</dt>
-                <dd className="text-navy-800">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          {r.notes ? (
-            <div>
-              <p className="text-xs font-medium text-navy-500">Notes</p>
-              <p className="whitespace-pre-wrap text-sm text-navy-800">{r.notes}</p>
-            </div>
-          ) : null}
-          <p className="text-xs text-navy-400">Read-only. Database as of the last refresh; the Pilot sheet may be newer.</p>
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader title="Investor contact" subtitle={`${b.investor_name} · team only`} />
-        <CardBody>
+  const overview = (
+    <div className="g eq">
+      <Panel className="c8" title="Deal details">
+        <div data-deal-facts>
+          <Facts items={facts} />
+        </div>
+      </Panel>
+      <div className="c4">
+        <Panel title="Investor contact" sub={`${b.investor_name} · team only`}>
           {contacts.length === 0 ? (
-            <p className="text-sm text-navy-500">No contact on file.</p>
+            <p className="sub">No contact on file.</p>
           ) : (
-            <ul className="space-y-2 text-sm" data-deal-contacts>
+            <ul data-deal-contacts>
               {contacts.map((c) => (
-                <li key={c.email} className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-navy-800">{c.name ?? "—"}</span>
-                  <span className="text-navy-600">{c.email}</span>
-                  {c.cc_emails.length ? <span className="text-xs text-navy-500">cc {c.cc_emails.join(", ")}</span> : null}
+                <li key={c.email} className="li">
+                  <div style={{ overflowWrap: "anywhere" }}>
+                    <b>{c.name ?? "—"}</b>
+                    <small>{c.email}</small>
+                    {c.cc_emails.length ? <small>cc {c.cc_emails.join(", ")}</small> : null}
+                  </div>
                   {c.is_primary ? <Badge tone="blue">primary</Badge> : null}
                   {c.status !== "active" ? <Badge tone="red">{c.status}</Badge> : null}
                 </li>
               ))}
             </ul>
           )}
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader title="Emails" subtitle="The first email and follow-ups, scheduled and sent" />
-        <CardBody className="p-0">
-          {messages.length === 0 ? (
-            <div className="p-5">
-              <EmptyState title="No emails" message="Nothing has been sent or scheduled for this deal." />
-            </div>
-          ) : (
-            <Table>
-              <THead>
-                <tr>
-                  <TH>Step</TH>
-                  <TH>Status</TH>
-                  <TH>Sent</TH>
-                  <TH>Scheduled for</TH>
-                  <TH>Note</TH>
-                </tr>
-              </THead>
-              <TBody>
-                {messages.map((m) => (
-                  <TR key={m.id}>
-                    <TD className="font-medium text-navy-800">{stepLabel(m.step)}</TD>
-                    <TD>
-                      <Badge tone={MESSAGE_TONE[m.status] ?? "gray"}>{MESSAGE_STATUS_LABEL[m.status] ?? m.status}</Badge>
-                    </TD>
-                    <TD>{m.sent_at ? formatDate(m.sent_at) : "—"}</TD>
-                    <TD>{m.scheduled_for ? formatDate(m.scheduled_for) : "—"}</TD>
-                    <TD className="text-navy-500">{m.error ?? m.hold_reason ?? ""}</TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          )}
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader title="Email thread" subtitle="As the mail log recorded it (our mailboxes, in IST)" />
-        <CardBody>
-          {mail.length === 0 ? (
-            <p className="text-sm text-navy-500">The mail log has no emails for this deal&apos;s thread.</p>
-          ) : (
-            <ol className="space-y-3" data-deal-mail>
-              {mail.map((m, i) => {
-                const ours = isFromUs(m.from_email);
-                return (
-                  <li key={`${m.thread_id}-${m.sent_at}-${i}`} className={`rounded-lg border px-3 py-2 ${ours ? "border-navy-100" : "border-violet-200 bg-violet-50/40"}`}>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-navy-500">
-                      <span className="font-medium text-navy-700">{ours ? "Sent by us" : "From the investor side"}</span>
-                      <span>{ist(m.sent_at)}</span>
-                      {m.mailbox ? <span>· {m.mailbox}</span> : null}
-                      {m.reply_kind ? <Badge tone="violet">{m.reply_kind.replace(/_/g, " ")}</Badge> : null}
-                    </div>
-                    {m.subject ? <p className="mt-1 text-sm font-medium text-navy-800">{decodeEntities(m.subject)}</p> : null}
-                    {m.snippet ? <p className="text-sm text-navy-600">{decodeEntities(m.snippet)}</p> : null}
-                    {m.reply_gist ? <p className="mt-1 text-xs text-violet-700">Gist: {m.reply_gist}</p> : null}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader title="Timeline" subtitle="Everything recorded on this deal, oldest first" />
-        <CardBody>
-          {events.length === 0 ? (
-            <p className="text-sm text-navy-500">Nothing recorded yet.</p>
-          ) : (
-            <ol className="space-y-2" data-deal-timeline>
-              {events.map((e) => {
-                const summary = eventSummary(e.kind, e.payload);
-                return (
-                  <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-                    <span className="w-36 shrink-0 text-xs text-navy-500">{eventDateUnknown(e.payload) ? "date not recorded" : formatDate(e.at)}</span>
-                    <Badge tone={EVENT_TONE[e.kind] ?? "gray"}>{eventLabel(e.kind)}</Badge>
-                    {summary ? <span className="text-navy-700">{summary}</span> : null}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader title="Meetings" subtitle={`${b.startup_name} with ${b.investor_name}`} />
-        <CardBody>
-          {meetings.length === 0 ? (
-            <p className="text-sm text-navy-500">No meetings on the calendar between them.</p>
-          ) : (
-            <ul className="space-y-2 text-sm" data-deal-meetings>
-              {meetings.map((m) => (
-                <li key={m.id} className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-navy-800">{ist(m.scheduled_at)}</span>
-                  {m.held ? <Badge tone="green">held</Badge> : m.scheduled_at && new Date(m.scheduled_at) > new Date() ? <Badge tone="blue">upcoming</Badge> : null}
-                  {m.status ? <Badge tone="gray">{m.status}</Badge> : null}
-                  {m.duration_min ? <span className="text-xs text-navy-500">{m.duration_min} min</span> : null}
-                  {m.notes ? <span className="text-navy-600">{m.notes}</span> : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardBody>
-      </Card>
-      <RecordEdit
-            boxed
-            kind="deal"
-            authId={session.authId}
-            id={b.deal_id}
-            code={b.deal_code}
-            version={r.version ?? 1}
-            current={{ next_action: b.next_action, next_due: b.next_due, notes: r.notes, is_paused: !!b.is_paused, pause_reason: r.pause_reason }}
-          />
+        </Panel>
+        {r.notes ? (
+          <Panel title="Notes">
+            <p className="pre">{r.notes}</p>
+          </Panel>
+        ) : null}
+      </div>
     </div>
+  );
+
+  const emails = (
+    <div className="g">
+      <Panel className="c6" title="Emails" sub="The first email and follow-ups, scheduled and sent">
+        {messages.length === 0 ? (
+          <Empty title="No emails" message="Nothing has been sent or scheduled for this deal." />
+        ) : (
+          <Table>
+            <THead>
+              <tr>
+                <TH>Step</TH>
+                <TH>Status</TH>
+                <TH>Sent</TH>
+                <TH>Scheduled for</TH>
+                <TH>Note</TH>
+              </tr>
+            </THead>
+            <TBody>
+              {messages.map((m) => (
+                <TR key={m.id}>
+                  <TD className="nw1">
+                    <span className="nm">{stepLabel(m.step)}</span>
+                  </TD>
+                  <TD>
+                    <Badge tone={MESSAGE_TONE[m.status] ?? "gray"}>{MESSAGE_STATUS_LABEL[m.status] ?? m.status}</Badge>
+                  </TD>
+                  <TD className="nw1">{m.sent_at ? formatDate(m.sent_at) : "—"}</TD>
+                  <TD className="nw1">{m.scheduled_for ? formatDate(m.scheduled_for) : "—"}</TD>
+                  <TD>{m.error ?? m.hold_reason ?? ""}</TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        )}
+      </Panel>
+      <Panel className="c6" title="Email thread" sub="As the mail log recorded it (our mailboxes, in IST)">
+        {mail.length === 0 ? (
+          <p className="sub">The mail log has no emails for this deal&apos;s thread.</p>
+        ) : (
+          <ol data-deal-mail>
+            {mail.map((m, i) => {
+              const ours = isFromUs(m.from_email);
+              return (
+                <li key={`${m.thread_id}-${m.sent_at}-${i}`} className={ours ? "mail" : "mail in"} style={{ overflowWrap: "anywhere" }}>
+                  <div className="row sp">
+                    <span className="row">
+                      <b>{ours ? "Sent by us" : "From the investor side"}</b>
+                      {m.reply_kind ? <Badge tone="violet">{m.reply_kind.replace(/_/g, " ")}</Badge> : null}
+                    </span>
+                    <small>
+                      {ist(m.sent_at)}
+                      {m.mailbox ? ` · ${m.mailbox}` : ""}
+                    </small>
+                  </div>
+                  {m.subject ? <p style={{ fontWeight: 600, marginTop: 4 }}>{decodeEntities(m.subject)}</p> : null}
+                  {m.snippet ? <p>{decodeEntities(m.snippet)}</p> : null}
+                  {m.reply_gist ? <p className="sub">Gist: {m.reply_gist}</p> : null}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </Panel>
+    </div>
+  );
+
+  const timeline = (
+    <Panel title="Timeline" sub="Everything recorded on this deal, oldest first">
+      {events.length === 0 ? (
+        <p className="sub">Nothing recorded yet.</p>
+      ) : (
+        <ol className="tl" data-deal-timeline>
+          {events.map((e) => {
+            const summary = eventSummary(e.kind, e.payload);
+            return (
+              <li key={e.id} className={EVENT_TONE[e.kind]}>
+                <b>{eventLabel(e.kind)}</b>
+                {summary ? <p>{summary}</p> : null}
+                <small>{eventDateUnknown(e.payload) ? "date not recorded" : formatDate(e.at)}</small>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </Panel>
+  );
+
+  const meetingList = (
+    <Panel title="Meetings" sub={`${b.startup_name} with ${b.investor_name}`}>
+      {meetings.length === 0 ? (
+        <p className="sub">No meetings on the calendar between them.</p>
+      ) : (
+        <ul data-deal-meetings>
+          {meetings.map((m) => (
+            <li key={m.id} className="li">
+              <span className={m.held ? "dot green" : "dot"}>
+                <CalendarClock className="ic" aria-hidden />
+              </span>
+              <div>
+                <b>{ist(m.scheduled_at)}</b>
+                {m.duration_min || m.notes ? <small>{[m.duration_min ? `${m.duration_min} min` : null, m.notes].filter(Boolean).join(" · ")}</small> : null}
+              </div>
+              {m.held ? <Badge tone="green">held</Badge> : m.scheduled_at && new Date(m.scheduled_at) > new Date() ? <Badge tone="blue">upcoming</Badge> : null}
+              {m.status ? <Badge tone="gray">{m.status}</Badge> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+
+  return (
+    <>
+      <BackLink href="/admin/crm/deals">Back to deals</BackLink>
+      <div className="ph">
+        <div>
+          <h2>
+            <a className="nm" href={`/admin/crm/startups?view=all&open=${b.startup_id}`}>
+              {b.startup_name}
+            </a>{" "}
+            ×{" "}
+            <a className="nm" href={`/admin/crm/investors?open=${b.investor_id}`}>
+              {b.investor_name}
+            </a>
+          </h2>
+          <p>{b.deal_code}</p>
+        </div>
+        <div className="acts" data-deal-badges>
+          <Badge tone={DEAL_STATUS_TONE[b.status] ?? "gray"}>{b.status}</Badge>
+          {b.is_active ? <Badge tone="blue">active</Badge> : <Badge tone="gray">not active</Badge>}
+          {b.is_paused ? <Badge tone="amber">paused</Badge> : null}
+          {b.replied ? <Badge tone="violet">replied</Badge> : null}
+        </div>
+      </div>
+      {b.is_paused && r.pause_reason ? <Note tone="warn" style={{ marginBottom: 14 }}>Paused: {r.pause_reason}</Note> : null}
+      <Panel style={{ marginBottom: 14 }}>
+        <ol className="reach" aria-label="How far this deal has come" data-reach>
+          {reach.map(([label, on]) => (
+            <li key={label} className={on ? "on" : undefined}>
+              {label}
+              <span className="sr-only">{on ? ": yes" : ": not yet"}</span>
+            </li>
+          ))}
+        </ol>
+      </Panel>
+      <Tabs
+        label="Deal"
+        items={[
+          { key: "overview", label: "Overview", content: overview },
+          { key: "emails", label: "Emails", count: messages.length, content: emails },
+          { key: "timeline", label: "Timeline", count: events.length, content: timeline },
+          { key: "meetings", label: "Meetings", count: meetings.length, content: meetingList },
+          ...editTabs,
+        ]}
+      />
+      <p className="sub" style={{ marginTop: 14 }}>
+        Read-only. Database as of the last refresh; the Pilot sheet may be newer.
+      </p>
+    </>
   );
 }

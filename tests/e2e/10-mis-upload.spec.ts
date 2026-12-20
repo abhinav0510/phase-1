@@ -62,6 +62,8 @@ test.describe("MIS upload", () => {
     const team = await browser.newPage();
     await asTeam(team);
     await team.goto(`/admin/startups/${ID.zeta}`);
+    await team.waitForLoadState("networkidle");
+    await team.getByRole("tab", { name: /^Funding & documents/ }).click();
     await expect(team.getByText("MIS from the founder")).toBeVisible();
     await expect(team.getByRole("link", { name: /MIS\.xlsx/ })).toBeVisible();
     expect((await team.request.get(`/api/mis/${saved.id}`)).status()).toBe(200);

@@ -68,3 +68,20 @@ export async function getAdminKpis(): Promise<AdminKpis> {
     docsPending,
   };
 }
+
+/** The small numbers beside menu items: work waiting on the team, by page. */
+export async function getAdminNavCounts(): Promise<Record<string, number>> {
+  const [profiles, meetings, docs, unresolved] = await Promise.all([
+    count("startup_profiles", (q) => q.eq("status", "submitted")),
+    count("meetings", (q) => q.gte("scheduled_at", new Date().toISOString()).not("held", "is", true)),
+    count("docs", (q) => q.is("received_at", null)),
+    count("portal_engaged_unresolved"),
+  ]);
+  return {
+    "/admin/profiles": profiles,
+    "/admin/meetings": meetings,
+    "/admin/documents": docs,
+    // Not the unlinked call records: there are well over a thousand old ones, and they are not urgent.
+    "/admin/portal-access": unresolved,
+  };
+}

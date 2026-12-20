@@ -365,10 +365,10 @@ test.describe("founder conclusions and admin visibility (2.10, 2.11)", () => {
   test("admins see chats, activity, access and unlinked records", async ({ page }) => {
     await asTeam(page);
     await page.goto("/admin/chats");
-    await expect(page.getByRole("cell", { name: "Northbridge Demo Fund" }).first()).toBeVisible();
+    await expect(page.locator("main").getByText("Northbridge Demo Fund").first()).toBeVisible();
     const alphaThread = (await state("chat_threads")).find((t: any) => t.investor_id === NORTHBRIDGE && t.startup_id === ID.alpha);
     await page.goto(`/admin/chats?thread=${alphaThread.id}`);
-    await expect(page.getByRole("link", { name: "Attachment: Term sheet draft.pdf" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Attachment: Term sheet draft.pdf", exact: true })).toBeVisible();
     await expect(page.getByText("Could you share the bank-partner contracts?").last()).toBeVisible();
 
     await page.goto("/admin/activity?portal=investor");
@@ -376,7 +376,9 @@ test.describe("founder conclusions and admin visibility (2.10, 2.11)", () => {
 
     await page.goto("/admin/portal-access");
     await expect(page.getByRole("cell", { name: /Northbridge Demo Fund/ })).toBeVisible();
+    await page.getByRole("tab", { name: /Replies to review/ }).click();
     await expect(page.getByText("Unknown Angels")).toBeVisible();
+    await page.getByRole("tab", { name: /Fireflies records/ }).click();
     await expect(page.getByText("An unlinked call summary.")).toBeVisible();
 
     await page.goto("/admin/meetings?scope=all");

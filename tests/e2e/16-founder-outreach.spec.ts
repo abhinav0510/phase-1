@@ -14,7 +14,7 @@ const rest = (path: string, init: RequestInit = {}) =>
   });
 const kpi = (page: any, key: string) => page.locator(`[data-kpi="${key}"]`);
 const adminShared = async (page: any, id: number) => {
-  await page.goto(`/admin/startups/${id}`);
+  await page.goto(`/admin/startups/${id}?tab=deals`);
   const text = await page.locator("#deal-shares").innerText();
   return Number(/Shared with (\d+) investor/.exec(text)?.[1] ?? NaN);
 };

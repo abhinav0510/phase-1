@@ -101,6 +101,34 @@ export function inputToSetting(kind: SettingKind, raw: string): { ok: true; valu
   return { ok: true, value: s };
 }
 
+/** The list settings that hold names. They are picked from the real records, never typed. */
+export type NameKind = "startups" | "investors";
+export interface NameRow {
+  id: number;
+  name: string;
+  note?: string;
+}
+export const NAME_LISTS: Record<string, NameKind> = {
+  manual_startups: "startups",
+  digest_exclude_startups: "startups",
+  blocked_investors: "investors",
+  digest_investors: "investors",
+  digest_no_fu: "investors",
+};
+
+/** The workflows read these lists as names separated by commas, so a name with a comma would be split in two. */
+export const fitsNameList = (name: string) => !name.includes(",");
+
+/** Why a list of names can't be saved, or null when every name is a real record. */
+export function nameListProblem(kind: NameKind, names: string[], real: Iterable<string>): string | null {
+  const known = new Set(real);
+  const one = kind === "startups" ? "startup" : "investor";
+  const wrong = names.filter((n) => !known.has(n));
+  if (wrong.length) return `${wrong.join(", ")}: no ${one} has this exact name. Remove it, then pick the ${one} from the list.`;
+  const comma = names.find((n) => !fitsNameList(n));
+  return comma ? `${comma} has a comma in its name, so the workflows can't read it in this list.` : null;
+}
+
 /** What the signed-in person may change. `on` is app_config crm_editing (off until the shift day). */
 export interface CrmEditAccess {
   on: boolean;

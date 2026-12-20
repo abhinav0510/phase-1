@@ -17,12 +17,12 @@ export function AnnouncementRowActions({ id, active }: { id: number; active: boo
   }
 
   return (
-    <div className="flex items-center justify-end gap-3 text-xs font-medium">
+    <div className="flex gap-2">
       <button
         type="button"
         disabled={pending}
         onClick={() => run(() => setAnnouncementActive(id, !active))}
-        className="text-navy-600 hover:underline disabled:opacity-50"
+        className="btn s"
       >
         {active ? "Deactivate" : "Activate"}
       </button>
@@ -32,7 +32,7 @@ export function AnnouncementRowActions({ id, active }: { id: number; active: boo
         onClick={() => {
           if (confirm("Delete this announcement permanently?")) run(() => deleteAnnouncement(id));
         }}
-        className="text-red-600 hover:underline disabled:opacity-50"
+        className="btn s r"
       >
         Delete
       </button>

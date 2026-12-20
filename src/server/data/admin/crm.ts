@@ -21,6 +21,8 @@ import {
 } from "@/server/data/v1/crm";
 import { dealBoardPage, dealOwners, lastRefresh } from "@/server/data/v1/deal-board";
 import { crmEditAccess, crmHistory, crmSettingRows, crmTeam, NO_EDITING, type CrmEditAccess } from "@/server/data/v1/crm-edit";
+import { NAME_LISTS, type NameKind } from "@/shared/lib/crm-edit";
+import { listNames } from "./names";
 
 /**
  * The read-only CRM tabs (team only). Every page calls requireAdmin() before these. They use the
@@ -106,7 +108,9 @@ export async function getCrmEditAccess(authId: string): Promise<CrmEditAccess> {
 export async function getCrmSettingEditor() {
   const db = createAdminClient();
   const [rows, history] = await Promise.all([crmSettingRows(db).catch(() => []), crmHistory(db, "app_config", undefined, 15).catch(() => [])]);
-  return { rows, history };
+  const needs = (kind: NameKind) => (rows.some((r) => NAME_LISTS[r.key] === kind) ? listNames(kind) : Promise.resolve(null));
+  const [startups, investors] = await Promise.all([needs("startups"), needs("investors")]);
+  return { rows, history, names: { startups, investors } };
 }
 
 export async function getCrmRecordEdit(table: "startups" | "investors" | "deals", rowId: string, withTeam = false) {

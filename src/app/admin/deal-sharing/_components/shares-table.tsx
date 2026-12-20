@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { EmptyState } from "@/client/components/admin/ui/table";
+import { LiveTable, type LiveColumn } from "@/client/components/admin/ui/live-table";
 import { Badge } from "@/client/components/ui/badge";
-import { Table, THead, TH, TBody, TR, TD, EmptyState } from "@/client/components/admin/ui/table";
 import { CATEGORY_LABEL, type DealCategory } from "@/shared/lib/deal-sharing";
 import { cn, formatDate } from "@/shared/lib/utils";
 
@@ -49,86 +50,64 @@ export function SharesTable({ rows, showDate }: { rows: ShareRow[]; showDate: bo
       (!needle || r.startup.toLowerCase().includes(needle) || r.investor.toLowerCase().includes(needle) || r.owner.toLowerCase().includes(needle)),
   );
 
-  if (rows.length === 0) {
-    return (
-      <div className="p-5">
-        <EmptyState title="No deals were shared in this period" />
-      </div>
-    );
-  }
+  if (rows.length === 0) return <EmptyState title="No deals were shared in this period" />;
+
+  const columns: LiveColumn[] = [
+    ...(showDate ? [{ label: "Shared on", sort: true, className: "nw1" }] : []),
+    { label: "Startup", sort: true, className: "min-w-[130px]" },
+    { label: "Investor", sort: true, className: "min-w-[140px]" },
+    { label: "Owner", sort: true },
+    { label: "Response", sort: true },
+    { label: "What the sheet says", className: "min-w-[200px] max-w-sm" },
+  ];
   return (
     <div data-shares-table>
-      <div className="flex flex-wrap items-center gap-2 px-5 pb-3">
-        <button
-          type="button"
-          onClick={() => setStatus("all")}
-          aria-pressed={status === "all"}
-          className={chip(status === "all")}
-        >
-          All <span className="ml-1 text-navy-400">{rows.length}</span>
-        </button>
-        {ORDER.filter((c) => counts.get(c)).map((c) => (
-          <button key={c} type="button" onClick={() => setStatus(status === c ? "all" : c)} aria-pressed={status === c} className={chip(status === c)}>
-            {CATEGORY_LABEL[c]} <span className="ml-1 text-navy-400">{counts.get(c)}</span>
+      <div className="filters">
+        <div className="chips">
+          <button type="button" onClick={() => setStatus("all")} aria-pressed={status === "all"} className={cn("chip", status === "all" && "on")}>
+            All <b>{rows.length}</b>
           </button>
-        ))}
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search startup, investor or owner"
-          aria-label="Search deals"
-          className="ml-auto w-full rounded-lg border border-navy-200 px-3 py-1.5 text-sm sm:w-64"
-        />
-      </div>
-      <p className="px-5 pb-2 text-xs text-navy-500" data-shown-count>
-        Showing {shown.length} of {rows.length}
-      </p>
-      <Table>
-        <THead>
-          <tr>
-            {showDate ? <TH>Shared on</TH> : null}
-            <TH>Startup</TH>
-            <TH>Investor</TH>
-            <TH>Owner</TH>
-            <TH>Response</TH>
-            <TH>What the sheet says</TH>
-          </tr>
-        </THead>
-        <TBody>
-          {shown.map((r) => (
-            <TR key={r.key}>
-              {showDate ? <TD className="whitespace-nowrap text-navy-500">{formatDate(r.date)}</TD> : null}
-              <TD className="font-medium text-navy-800">
-                {r.startupId ? (
-                  <Link href={`/admin/startups/${r.startupId}`} className="hover:underline">
-                    {r.startup}
-                  </Link>
-                ) : (
-                  r.startup
-                )}
-              </TD>
-              <TD className="text-navy-700">
-                {r.investor}
-                {r.rows > 1 ? <span className="block text-xs text-navy-400">Shared {r.rows} times ({r.dealIds.join(", ")})</span> : null}
-              </TD>
-              <TD className="text-navy-500">{r.owner || "—"}</TD>
-              <TD>
-                <Badge tone={TONE[r.category]}>{CATEGORY_LABEL[r.category]}</Badge>
-              </TD>
-              <TD className="max-w-sm whitespace-pre-wrap break-words text-xs text-navy-600">
-                {[r.response, r.status].filter(Boolean).join(" · ") || "—"}
-              </TD>
-            </TR>
+          {ORDER.filter((c) => counts.get(c)).map((c) => (
+            <button key={c} type="button" onClick={() => setStatus(status === c ? "all" : c)} aria-pressed={status === c} className={cn("chip", status === c && "on")}>
+              {CATEGORY_LABEL[c]} <b>{counts.get(c)}</b>
+            </button>
           ))}
-        </TBody>
-      </Table>
+        </div>
+        <span className="q">
+          <Search className="ic" aria-hidden />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search startup, investor or owner" aria-label="Search deals" />
+        </span>
+        <span className="n" data-shown-count>
+          Showing {shown.length} of {rows.length}
+        </span>
+      </div>
+      <LiveTable
+        key={`${status}|${needle}`} // a new filter starts on its first page
+        per={12}
+        empty="No deals match"
+        columns={columns}
+        rows={shown.map((r) => ({
+          key: r.key,
+          sort: [...(showDate ? [r.date] : []), r.startup, r.investor, r.owner || null, ORDER.indexOf(r.category), null],
+          cells: [
+            ...(showDate ? [formatDate(r.date)] : []),
+            r.startupId ? (
+              <a key="n" className="nm" href={`/admin/startups/${r.startupId}`}>
+                {r.startup}
+              </a>
+            ) : (
+              <span key="n" className="nm">{r.startup}</span>
+            ),
+            <span key="i">
+              {r.investor}
+              {r.rows > 1 ? <small>Shared {r.rows} times ({r.dealIds.join(", ")})</small> : null}
+            </span>,
+            r.owner || "—",
+            <Badge key="r" tone={TONE[r.category]}>{CATEGORY_LABEL[r.category]}</Badge>,
+            <span key="s" className="whitespace-pre-wrap break-words">{[r.response, r.status].filter(Boolean).join(" · ") || "—"}</span>,
+          ],
+        }))}
+      />
     </div>
   );
 }
-
-const chip = (on: boolean) =>
-  cn(
-    "rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
-    on ? "border-navy-800 bg-navy-900 text-white" : "border-navy-200 text-navy-700 hover:bg-navy-50",
-  );

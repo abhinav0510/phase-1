@@ -4,7 +4,10 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Megaphone } from "lucide-react";
 import { createAnnouncement } from "./actions";
+import { Note, Panel } from "@/client/components/admin/ui/kit";
 import { AUDIENCE_META, KIND_META } from "@/client/components/announcements/kinds";
+import { Badge } from "@/client/components/ui/badge";
+import { toRupees } from "@/shared/lib/currency";
 import type { AnnouncementAudience, AnnouncementKind } from "@/shared/types/db";
 
 export function AnnouncementForm() {
@@ -34,74 +37,77 @@ export function AnnouncementForm() {
     });
   }
 
-  const field =
-    "w-full rounded-lg border border-navy-200 px-3 py-2 text-sm outline-none focus:border-navy-500";
-  const label = "mb-1 block text-xs font-semibold uppercase tracking-wide text-navy-400";
-
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <div>
-        <label className={label}>Title</label>
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value.slice(0, 120))}
-          placeholder="e.g. New: weekly reports on your dashboard"
-          className={field}
-        />
-      </div>
-      <div>
-        <label className={label}>Message</label>
-        <textarea
-          value={body}
-          onChange={(e) => setBody(e.target.value.slice(0, 4000))}
-          rows={5}
-          placeholder="What changed, and what (if anything) users should do."
-          className={field}
-        />
-      </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div>
-          <label className={label}>Type</label>
-          <select value={kind} onChange={(e) => setKind(e.target.value as AnnouncementKind)} className={field}>
-            {(Object.keys(KIND_META) as AnnouncementKind[]).map((k) => (
-              <option key={k} value={k}>
-                {KIND_META[k].label}
-              </option>
-            ))}
-          </select>
+    <div className="g">
+      <Panel className="c7" title="New announcement">
+        <form onSubmit={submit}>
+          <div className="form">
+            <label className="f w">
+              Title
+              <input
+                value={title}
+                onChange={(e) => setTitle(e.target.value.slice(0, 120))}
+                placeholder="e.g. New: weekly reports on your dashboard"
+              />
+            </label>
+            <label className="f w">
+              Message
+              <textarea
+                value={body}
+                onChange={(e) => setBody(e.target.value.slice(0, 4000))}
+                rows={5}
+                placeholder="What changed, and what (if anything) users should do."
+              />
+            </label>
+            <label className="f">
+              Type
+              <select value={kind} onChange={(e) => setKind(e.target.value as AnnouncementKind)}>
+                {(Object.keys(KIND_META) as AnnouncementKind[]).map((k) => (
+                  <option key={k} value={k}>
+                    {KIND_META[k].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="f">
+              Show to
+              <select value={audience} onChange={(e) => setAudience(e.target.value as AnnouncementAudience)}>
+                {(Object.keys(AUDIENCE_META) as AnnouncementAudience[]).map((a) => (
+                  <option key={a} value={a}>
+                    {AUDIENCE_META[a]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="f">
+              Hide after (optional)
+              <input type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} />
+            </label>
+          </div>
+          {msg ? (
+            <Note tone={msg.ok ? "ok" : "bad"} role="status">
+              {msg.text}
+            </Note>
+          ) : null}
+          <button type="submit" className="btn p mt-4" disabled={pending || title.trim().length < 3 || body.trim().length < 3}>
+            <Megaphone className="ic" aria-hidden />
+            {pending ? "Publishing…" : "Publish announcement"}
+          </button>
+        </form>
+      </Panel>
+      <Panel className="c5 max-[1180px]:!col-span-12" title="Preview" sub="How it pops up on a dashboard">
+        <div className="letter !p-0">
+          <header>
+            <Badge tone={KIND_META[kind].tone}>{KIND_META[kind].label}</Badge>
+            <span className="ml-2">Shown to: {AUDIENCE_META[audience]}</span>
+          </header>
+          <div className="[overflow-wrap:anywhere]">
+            <b>{toRupees(title) || "Your title"}</b>
+            {"\n"}
+            {toRupees(body) || "Your message"}
+          </div>
         </div>
-        <div>
-          <label className={label}>Show to</label>
-          <select
-            value={audience}
-            onChange={(e) => setAudience(e.target.value as AnnouncementAudience)}
-            className={field}
-          >
-            {(Object.keys(AUDIENCE_META) as AnnouncementAudience[]).map((a) => (
-              <option key={a} value={a}>
-                {AUDIENCE_META[a]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className={label}>Hide after (optional)</label>
-          <input type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} className={field} />
-        </div>
-      </div>
-      {msg ? (
-        <p className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
-          {msg.text}
-        </p>
-      ) : null}
-      <button
-        type="submit"
-        disabled={pending || title.trim().length < 3 || body.trim().length < 3}
-        className="inline-flex items-center gap-2 rounded-lg bg-navy-900 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-50"
-      >
-        <Megaphone className="h-4 w-4" />
-        {pending ? "Publishing…" : "Publish announcement"}
-      </button>
-    </form>
+      </Panel>
+    </div>
   );
 }

@@ -1,11 +1,11 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import { requireAdmin } from "@/server/auth/session";
-import { Card, CardHeader, CardBody, StatCard } from "@/client/components/admin/ui/card";
-import { Badge } from "@/client/components/ui/badge";
-import { Table, THead, TH, TBody, TR, TD } from "@/client/components/admin/ui/table";
+import { Ring } from "@/client/components/admin/charts/marks";
+import { Note, PageHead, Panel, StatTile } from "@/client/components/admin/ui/kit";
+import { LiveTable } from "@/client/components/admin/ui/live-table";
+import { Tabs } from "@/client/components/admin/ui/tabs";
 import { AutoRefresh } from "@/client/components/ui/auto-refresh";
+import { Badge } from "@/client/components/ui/badge";
+import { requireAdmin } from "@/server/auth/session";
 import { getBroadcastDetail } from "@/server/data/notifications";
 import { formatDateTime } from "@/shared/lib/utils";
 import { AUDIENCE_LABEL, BroadcastStatusBadge } from "../status";
@@ -27,91 +27,91 @@ export default async function BroadcastDetail({
   const { broadcast, recipients } = await getBroadcastDetail(broadcastId);
   if (!broadcast) notFound();
   const inFlight = broadcast.status === "sending" || broadcast.status === "queued";
+  const delivered = recipients.filter((r) => r.status === "sent").length;
+  const deliveredPct = recipients.length ? Math.round((delivered / recipients.length) * 100) : 0;
   const pending = recipients.filter((r) => r.status === "pending").length;
 
   return (
-    <div className="space-y-6">
+    <>
       <AutoRefresh active={inFlight} />
-      <Link
-        href="/admin/notifications"
-        className="inline-flex items-center gap-1 text-sm text-navy-500 hover:text-navy-800"
-      >
-        <ArrowLeft className="h-4 w-4" /> Back to notifications
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold text-navy-900">{broadcast.subject}</h2>
-          <p className="mt-1 text-sm text-navy-500">
-            {AUDIENCE_LABEL[broadcast.audience]} · sent by {broadcast.sent_by_email ?? "—"} ·{" "}
-            {formatDateTime(broadcast.created_at)}
-          </p>
-        </div>
-        <BroadcastStatusBadge status={broadcast.status} />
-      </div>
-
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Recipients" value={broadcast.recipient_count} accent />
-        <StatCard label="Delivered" value={recipients.filter((r) => r.status === "sent").length} />
-        <StatCard label="Failed" value={recipients.filter((r) => r.status === "failed").length} />
-        <StatCard
-          label="Pending"
-          value={pending}
-          hint={inFlight ? "Sending ~1 per second — updating live" : undefined}
+      <PageHead
+        back={{ href: "/admin/notifications", label: "Back to notifications" }}
+        title={<span className="[overflow-wrap:anywhere]">{broadcast.subject}</span>}
+        badges={<BroadcastStatusBadge status={broadcast.status} />}
+        sub={`${AUDIENCE_LABEL[broadcast.audience]} · sent by ${broadcast.sent_by_email ?? "—"} · ${formatDateTime(broadcast.created_at)}`}
+      />
+      <div className="tiles">
+        <StatTile label="Recipients" value={broadcast.recipient_count} />
+        <StatTile
+          label="Delivered"
+          value={delivered}
+          extra={recipients.length ? <Ring pct={deliveredPct} text={`${deliveredPct}%`} size={50} /> : null}
         />
+        <StatTile label="Failed" value={recipients.filter((r) => r.status === "failed").length} />
+        <StatTile label="Pending" value={pending} detail={inFlight ? "Sending ~1 per second — updating live" : undefined} />
       </div>
-
-      {broadcast.error ? (
-        <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{broadcast.error}</p>
-      ) : null}
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
-          <CardHeader title="Delivery" subtitle="One email per startup, to every address on file" />
-          <CardBody className="p-0">
-            <Table>
-              <THead>
-                <tr>
-                  <TH>Recipient</TH>
-                  <TH>Addresses</TH>
-                  <TH>Status</TH>
-                  <TH>Sent</TH>
-                </tr>
-              </THead>
-              <TBody>
-                {recipients.map((r) => (
-                  <TR key={r.id}>
-                    <TD className="font-medium text-navy-800">
-                      {r.startup_id ? (
-                        <Link href={`/admin/startups/${r.startup_id}`} className="hover:underline">
+      {broadcast.error ? <Note tone="bad">{broadcast.error}</Note> : null}
+      <Tabs
+        className="mt-4"
+        label="Broadcast"
+        items={[
+          {
+            key: "delivery",
+            label: "Delivery",
+            count: recipients.length,
+            content: (
+              <Panel title="Delivery" sub="One email per startup, to every address on file">
+                <LiveTable
+                  per={25}
+                  search={recipients.length > 10 ? "Search recipient or address" : undefined}
+                  columns={[
+                    { label: "Recipient", sort: true },
+                    { label: "Addresses" },
+                    { label: "Status", sort: true },
+                    { label: "Sent", sort: true, className: "nw1" },
+                  ]}
+                  rows={recipients.map((r) => ({
+                    key: String(r.id),
+                    text: `${r.startup_name ?? "Custom address"} ${r.emails} ${r.status}`,
+                    sort: [r.startup_name, null, r.status, r.sent_at],
+                    cells: [
+                      r.startup_id ? (
+                        <a key="n" className="nm" href={`/admin/startups/${r.startup_id}`}>
                           {r.startup_name ?? `#${r.startup_id}`}
-                        </Link>
+                        </a>
                       ) : (
-                        r.startup_name ?? "Custom address"
-                      )}
-                    </TD>
-                    <TD className="max-w-[280px] whitespace-normal text-xs text-navy-500">{r.emails}</TD>
-                    <TD>
-                      <Badge tone={RECIPIENT_TONE[r.status]}>{r.status}</Badge>
-                      {r.error ? (
-                        <p className="mt-1 max-w-[240px] whitespace-normal text-xs text-red-600">{r.error}</p>
-                      ) : null}
-                    </TD>
-                    <TD className="text-navy-500">{formatDateTime(r.sent_at)}</TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          </CardBody>
-        </Card>
-
-        <Card>
-          <CardHeader title="Message" subtitle="As written (merge fields filled per recipient)" />
-          <CardBody>
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-navy-700">{broadcast.body}</p>
-          </CardBody>
-        </Card>
-      </div>
-    </div>
+                        <span key="n" className="nm">
+                          {r.startup_name ?? "Custom address"}
+                        </span>
+                      ),
+                      <span key="a" className="block min-w-[220px] [overflow-wrap:anywhere]">
+                        {r.emails}
+                      </span>,
+                      <div key="s">
+                        <Badge tone={RECIPIENT_TONE[r.status]}>{r.status}</Badge>
+                        {r.error ? <small className="!text-[#96253f]">{r.error}</small> : null}
+                      </div>,
+                      formatDateTime(r.sent_at),
+                    ],
+                  }))}
+                />
+              </Panel>
+            ),
+          },
+          {
+            key: "message",
+            label: "Message",
+            content: (
+              <Panel title="Message" sub="As written (merge fields filled per recipient)">
+                <div className="letter !p-0">
+                  <header className="[overflow-wrap:anywhere]">Subject: {broadcast.subject}</header>
+                  <div className="[overflow-wrap:anywhere]">{broadcast.body}</div>
+                </div>
+              </Panel>
+            ),
+          },
+        ]}
+      />
+    </>
   );
 }

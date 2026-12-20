@@ -36,12 +36,15 @@ test.describe("CRM onboarding", () => {
     await form.getByLabel("Founder name").fill("Demo Founder");
     await form.getByRole("textbox", { name: /^Founder email/ }).fill("founder@onboard-demo.example.test");
     await form.getByLabel("Founder phone").fill("+91 90000 00001");
+    await form.getByRole("button", { name: "Next" }).click();
     await form.getByLabel("Raising (INR crore)").fill("5");
     await form.getByRole("textbox", { name: /^Revenue \/ ARR as written/ }).fill("INR 1 Cr ARR");
+    await form.getByRole("button", { name: "Next" }).click();
     await form.getByLabel("Desk").selectOption("ANGEL");
     await form.getByLabel("Send day").selectOption("Tue");
     await form.getByRole("textbox", { name: /^Sending mailbox/ }).fill("dealflow@");
     await form.getByLabel("Deck link").fill("https://example.test/deck.pdf");
+    await form.getByRole("button", { name: "Next" }).click();
     await form.getByLabel("Business model").selectOption("B2B_SAAS");
     await form.getByLabel("Stage code").selectOption("SEED");
 

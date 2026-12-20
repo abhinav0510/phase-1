@@ -71,6 +71,7 @@ test.describe("CRM tabs (team only, read-only)", () => {
     await expect(panel.locator("[data-panel-deals]")).toContainText("Passed Partners");
 
     // From the startup's deal list to the deal's own panel.
+    await panel.getByRole("tab", { name: /^Deals/ }).click();
     await panel.getByRole("link", { name: "D90001" }).click();
     await expect(page).toHaveURL(/\/admin\/crm\/deals\?view=all&open=D90001/);
     await expect(page.locator("[data-crm-drawer]")).toContainText("Demo Alpha Foods");

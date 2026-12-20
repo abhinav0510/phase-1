@@ -1,21 +1,51 @@
-import Link from "next/link";
-import { Card, CardBody } from "@/client/components/admin/ui/card";
-import { Badge } from "@/client/components/ui/badge";
-import {
-  Table,
-  THead,
-  TH,
-  TBody,
-  TR,
-  TD,
-  EmptyState,
-} from "@/client/components/admin/ui/table";
+import { addDays, fullDay, perWeek } from "@/client/components/admin/charts/build";
+import { ChartCard } from "@/client/components/admin/charts/chart";
+import { Legend } from "@/client/components/admin/charts/marks";
+import { Empty, PageHead, Panel } from "@/client/components/admin/ui/kit";
 import { requireAdmin } from "@/server/auth/session";
-import { listMeetings, meetingExtras } from "@/server/data/admin";
-import { JoinLink } from "@/client/components/ui/join-link";
+import { getMeetingTimes, listMeetings, listMeetingsBetween, meetingExtras } from "@/server/data/admin";
+import { COL } from "@/shared/lib/chart-colors";
+import { istToday, longMonthOf } from "@/shared/lib/deal-sharing";
+import type { Meeting } from "@/shared/types/db";
 import { formatDateTime } from "@/shared/lib/utils";
+import { MeetingCalendar, MeetingTable, type MeetingItem } from "./_components/meeting-views";
 
 export const dynamic = "force-dynamic";
+
+type Scope = "upcoming" | "past" | "all" | "calendar";
+const TABS: { key: Scope; label: string }[] = [
+  { key: "upcoming", label: "Upcoming" },
+  { key: "past", label: "Past" },
+  { key: "all", label: "All" },
+  { key: "calendar", label: "Calendar" },
+];
+
+const istDay = (at: string) => istToday(Date.parse(at));
+const shiftMonth = (month: string, n: number) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+};
+
+/** Adds the Fireflies conclusion and the portal bookings (Phase 2, clause 2.11). */
+async function toItems(rows: Meeting[], now: number): Promise<MeetingItem[]> {
+  const extras = await meetingExtras(rows);
+  return rows.map((m) => ({
+    id: m.id,
+    startup: m.startup_name,
+    startupId: m.startup_id,
+    investor: m.investor_name,
+    when: formatDateTime(m.scheduled_at),
+    day: m.scheduled_at ? istDay(m.scheduled_at) : null,
+    held: !!m.held,
+    source: m.source,
+    portal: extras.portalBooked.has(m.id),
+    conclusion: extras.conclusion.get(m.id) ?? null,
+    noConclusion: m.scheduled_at && Date.parse(m.scheduled_at) > now ? "After the call" : "No record yet",
+    link: m.meet_link,
+    title: m.notes,
+    recorded: !!m.fireflies_id,
+  }));
+}
 
 export default async function AdminMeetings({
   searchParams,
@@ -24,150 +54,157 @@ export default async function AdminMeetings({
 }) {
   await requireAdmin();
   const sp = await searchParams;
-  const scope = (sp.scope as "upcoming" | "past" | "all") ?? "upcoming";
-  const page = Number(sp.page ?? "1") || 1;
-  const pageSize = 25;
-  const { rows, total } = await listMeetings({ scope, page, pageSize });
-  // Phase 2 (clause 2.11): Fireflies conclusion and portal bookings.
-  const extras = await meetingExtras(rows);
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const scope = TABS.find((t) => t.key === sp.scope)?.key ?? "upcoming";
+  const now = Date.now();
+  const times = await getMeetingTimes();
 
-  const tabs: { key: string; label: string }[] = [
-    { key: "upcoming", label: "Upcoming" },
-    { key: "past", label: "Past" },
-    { key: "all", label: "All" },
-  ];
+  const upcoming = times?.filter((m) => m.scheduled_at && Date.parse(m.scheduled_at) >= now).length;
+  const counts: Partial<Record<Scope, number>> = times
+    ? { upcoming, past: times.filter((m) => m.scheduled_at && Date.parse(m.scheduled_at) < now).length, all: times.length }
+    : {};
 
   return (
-    <div className="space-y-4">
-      <div className="flex gap-2">
-        {tabs.map((t) => (
-          <Link
-            key={t.key}
-            href={`/admin/meetings?scope=${t.key}`}
-            className={`rounded-lg px-4 py-2 text-sm font-medium ${
-              scope === t.key
-                ? "bg-navy-900 text-white"
-                : "border border-navy-200 text-navy-600 hover:bg-navy-50"
-            }`}
-          >
+    <>
+      <PageHead title="Meetings" sub="Investor calls, with the notes Fireflies took." />
+      <nav className="tabs" aria-label="Meetings">
+        {TABS.map((t) => (
+          <a key={t.key} href={`/admin/meetings?scope=${t.key}`} aria-current={scope === t.key ? "page" : undefined}>
             {t.label}
-          </Link>
+            {counts[t.key] !== undefined ? <em>{counts[t.key]!.toLocaleString("en-IN")}</em> : null}
+          </a>
         ))}
-      </div>
+      </nav>
+      {scope === "calendar" ? (
+        <CalendarView month={sp.month} now={now} times={times} />
+      ) : (
+        <ListView scope={scope} page={Number(sp.page ?? "1") || 1} now={now} />
+      )}
+    </>
+  );
+}
 
-      <Card>
-        <CardBody className="p-0">
-          <div className="flex items-center justify-between px-5 py-3 text-xs text-navy-500">
-            <span>{total.toLocaleString("en-IN")} meetings</span>
-            <span>
-              Page {page} of {totalPages}
-            </span>
-          </div>
-          {rows.length === 0 ? (
-            <div className="p-5">
-              <EmptyState title="No meetings in this view" />
-            </div>
-          ) : (
-            <Table>
-              <THead>
-                <tr>
-                  <TH>Startup</TH>
-                  <TH>Investor</TH>
-                  <TH>When</TH>
-                  <TH>Status</TH>
-                  <TH>Source</TH>
-                  <TH>Fireflies conclusion</TH>
-                  <TH>Join</TH>
-                </tr>
-              </THead>
-              <TBody>
-                {rows.map((m) => (
-                  <TR key={m.id}>
-                    <TD className="font-medium text-navy-800">
-                      {m.startup_name ?? "—"}
-                    </TD>
-                    <TD className="text-navy-500">{m.investor_name ?? "—"}</TD>
-                    <TD className="text-navy-500">
-                      {formatDateTime(m.scheduled_at)}
-                    </TD>
-                    <TD>
-                      {m.held ? (
-                        <Badge tone="green">held</Badge>
-                      ) : (
-                        <Badge tone="amber">scheduled</Badge>
-                      )}
-                    </TD>
-                    <TD className="text-navy-500">
-                      {m.source ?? "—"}
-                      {extras.portalBooked.has(m.id) ? (
-                        <>
-                          {" "}
-                          <Badge tone="blue">portal</Badge>
-                        </>
-                      ) : null}
-                    </TD>
-                    <TD className="max-w-[320px] text-xs text-navy-600">
-                      {extras.conclusion.get(m.id) ? (
-                        <span className="line-clamp-3" title={extras.conclusion.get(m.id)}>
-                          {extras.conclusion.get(m.id)}
-                        </span>
-                      ) : (
-                        <span className="text-navy-300">
-                          {m.scheduled_at && new Date(m.scheduled_at) > new Date() ? "After the call" : "No record yet"}
-                        </span>
-                      )}
-                    </TD>
-                    <TD>
-                      <JoinLink href={m.meet_link} />
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          )}
-          <div className="flex items-center justify-end gap-2 px-5 py-3">
-            <PageLink
-              href={`/admin/meetings?scope=${scope}&page=${Math.max(1, page - 1)}`}
-              disabled={page <= 1}
-            >
-              Previous
+async function ListView({ scope, page, now }: { scope: "upcoming" | "past" | "all"; page: number; now: number }) {
+  const pageSize = 25;
+  const { rows, total } = await listMeetings({ scope, page, pageSize });
+  const items = await toItems(rows, now);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const href = (p: number) => `/admin/meetings?scope=${scope}&page=${p}`;
+  return (
+    <Panel>
+      <div className="filters">
+        <span className="n">{total.toLocaleString("en-IN")} meetings</span>
+      </div>
+      {items.length === 0 ? <Empty title="No meetings in this view" /> : <MeetingTable rows={items} />}
+      <div className="pg">
+        <span>
+          Page {page} of {totalPages}
+        </span>
+        <PageLink href={href(Math.max(1, page - 1))} disabled={page <= 1}>
+          Previous
+        </PageLink>
+        <PageLink href={href(Math.min(totalPages, page + 1))} disabled={page >= totalPages}>
+          Next
+        </PageLink>
+      </div>
+    </Panel>
+  );
+}
+
+async function CalendarView({
+  month: asked,
+  now,
+  times,
+}: {
+  month?: string;
+  now: number;
+  times: { scheduled_at: string | null; held: boolean | null }[] | null;
+}) {
+  const today = istToday(now);
+  const month = asked && /^20\d\d-(0[1-9]|1[0-2])$/.test(asked) ? asked : today.slice(0, 7);
+  const first = `${month}-01`;
+  const next = `${shiftMonth(month, 1)}-01`;
+  const meetings = await listMeetingsBetween(new Date(`${first}T00:00:00+05:30`).toISOString(), new Date(`${next}T00:00:00+05:30`).toISOString());
+  const items = meetings && (await toItems(meetings, now));
+
+  const days: string[] = [];
+  for (let d = first; d < next; d = addDays(d, 1)) days.push(d);
+  const lead = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
+
+  const held = (times ?? []).filter((m) => m.scheduled_at).map((m) => ({ day: istDay(m.scheduled_at!), held: !!m.held }));
+  // The buttons stop at the first and last month with a meeting (this month is always within reach).
+  const months = [...held.map((m) => m.day.slice(0, 7)), today.slice(0, 7)].sort();
+  const href = (m: string) => `/admin/meetings?scope=calendar&month=${m}`;
+
+  // Seven weeks back, this week, and the two weeks ahead.
+  const WEEKS = 10;
+  const until = addDays(today, 14);
+  const done = perWeek(held.filter((m) => m.held).map((m) => m.day), WEEKS, until);
+  const open = perWeek(held.filter((m) => !m.held).map((m) => m.day), WEEKS, until);
+
+  return (
+    <div className="g">
+      <Panel
+        className="c8"
+        title={longMonthOf(month)}
+        sub="Click a meeting to read more"
+        right={
+          <div className="row">
+            <PageLink href={href(shiftMonth(month, -1))} disabled={!!times && month <= months[0]}>
+              Earlier
             </PageLink>
-            <PageLink
-              href={`/admin/meetings?scope=${scope}&page=${Math.min(totalPages, page + 1)}`}
-              disabled={page >= totalPages}
-            >
-              Next
+            <PageLink href={href(shiftMonth(month, 1))} disabled={!!times && month >= months[months.length - 1]}>
+              Later
             </PageLink>
           </div>
-        </CardBody>
-      </Card>
+        }
+      >
+        {items ? (
+          <MeetingCalendar days={days} lead={lead} today={today} meetings={items} />
+        ) : (
+          <Empty title="Couldn't load the meetings" message="Reload to try again." />
+        )}
+      </Panel>
+      <ChartCard
+        className="c4 max-[1180px]:!col-span-12"
+        title="Meetings per week"
+        sub="Held and scheduled. This week is highlighted."
+        empty={times ? null : "Couldn't load the meetings. Reload to try again."}
+        spec={{
+          type: "bars",
+          h: 260,
+          x: done.map((w) => w.label),
+          titles: done.map((w) => `Week of ${fullDay(w.from)}`),
+          on: WEEKS - 3,
+          series: [
+            { name: "Held", color: COL[2], v: done.map((w) => w.count) },
+            { name: "Scheduled", color: COL[0], v: open.map((w) => w.count) },
+          ],
+        }}
+        figures={{ head: ["Week of", "Held", "Scheduled"], rows: done.map((w, i) => [w.label, w.count, open[i].count]) }}
+        after={
+          <Legend
+            items={[
+              { label: "Held", color: COL[2] },
+              { label: "Scheduled", color: COL[0] },
+            ]}
+          />
+        }
+      />
     </div>
   );
 }
 
-function PageLink({
-  href,
-  disabled,
-  children,
-}: {
-  href: string;
-  disabled?: boolean;
-  children: React.ReactNode;
-}) {
+function PageLink({ href, disabled, children }: { href: string; disabled?: boolean; children: React.ReactNode }) {
   if (disabled) {
     return (
-      <span className="cursor-not-allowed rounded-lg border border-navy-100 px-3 py-1.5 text-sm text-navy-300">
+      <span className="btn s off" aria-disabled="true">
         {children}
       </span>
     );
   }
   return (
-    <Link
-      href={href}
-      className="rounded-lg border border-navy-200 px-3 py-1.5 text-sm text-navy-600 hover:bg-navy-50"
-    >
+    <a className="btn s" href={href}>
       {children}
-    </Link>
+    </a>
   );
 }

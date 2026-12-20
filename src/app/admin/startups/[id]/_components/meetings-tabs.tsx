@@ -19,33 +19,21 @@ export function MeetingsTabs({ upcoming, past }: { upcoming: MeetingRow[]; past:
   const [tab, setTab] = useState<"upcoming" | "past">(upcoming.length || !past.length ? "upcoming" : "past");
   const rows = tab === "upcoming" ? upcoming : past;
   return (
-    <div>
-      <div role="tablist" aria-label="Meetings" className="mx-5 mb-2 inline-flex rounded-xl bg-navy-50 p-1">
+    <>
+      <div role="tablist" aria-label="Meetings" className="chips tabchips">
         {(
           [
             ["upcoming", "Scheduled", upcoming.length],
             ["past", "Past", past.length],
           ] as const
         ).map(([key, label, n]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={cn(
-              "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
-              tab === key ? "bg-white text-navy-900 shadow-sm" : "text-navy-500 hover:text-navy-800",
-            )}
-          >
-            {label} <span className="ml-1 text-navy-400">{n}</span>
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={cn("chip", tab === key && "on")}>
+            {label} <b>{n}</b>
           </button>
         ))}
       </div>
       {rows.length === 0 ? (
-        <div className="p-5">
-          <EmptyState title={tab === "upcoming" ? "No meetings coming up" : "No past meetings"} />
-        </div>
+        <EmptyState title={tab === "upcoming" ? "No meetings coming up" : "No past meetings"} />
       ) : (
         <Table>
           <THead>
@@ -58,13 +46,15 @@ export function MeetingsTabs({ upcoming, past }: { upcoming: MeetingRow[]; past:
           <TBody>
             {rows.map((m) => (
               <TR key={m.id}>
-                <TD className="text-navy-700">{m.investor_name ?? "—"}</TD>
-                <TD className="whitespace-nowrap text-navy-500">{formatDateTime(m.scheduled_at)}</TD>
+                <TD>
+                  <span className="nm">{m.investor_name ?? "—"}</span>
+                </TD>
+                <TD className="nw1">{formatDateTime(m.scheduled_at)}</TD>
                 <TD>
                   {tab === "upcoming" ? (
                     <JoinLink href={m.meet_link} />
                   ) : (
-                    <span className="inline-flex items-center gap-1.5">
+                    <span className="row">
                       <Badge tone="green">Held</Badge>
                       {m.fireflies_id ? <Badge tone="violet">Transcript</Badge> : null}
                     </span>
@@ -75,6 +65,6 @@ export function MeetingsTabs({ upcoming, past }: { upcoming: MeetingRow[]; past:
           </TBody>
         </Table>
       )}
-    </div>
+    </>
   );
 }

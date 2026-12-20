@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ChevronDown, Settings, UserCircle } from "lucide-react";
 import { useState } from "react";
-import { initials } from "@/shared/lib/utils";
+import { cn, initials } from "@/shared/lib/utils";
 import { SignOutButton } from "@/client/components/layout/signout-button";
 
 export function UserMenu({
@@ -13,6 +13,7 @@ export function UserMenu({
   links,
   avatarSrc,
   signOutTo,
+  buttonClassName,
 }: {
   userName: string | null;
   userEmail: string | null;
@@ -23,6 +24,7 @@ export function UserMenu({
   avatarSrc?: string | null;
   /** Where sign-out lands; defaults to the founder sign-in. */
   signOutTo?: string;
+  buttonClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const display = userName ?? userEmail ?? "User";
@@ -35,7 +37,10 @@ export function UserMenu({
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex h-10 items-center gap-2 rounded-full border border-navy-100 bg-white py-1 pl-1 pr-2.5 transition hover:bg-navy-50"
+        className={cn(
+          "flex h-10 items-center gap-2 rounded-full border border-navy-100 bg-white py-1 pl-1 pr-2.5 transition hover:bg-navy-50",
+          buttonClassName,
+        )}
       >
         {avatarSrc ? (
           <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-white p-0.5 ring-1 ring-navy-100">

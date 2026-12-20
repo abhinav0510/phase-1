@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changedByLabel, changedFields, crmEditError, inputToSetting, settingToInput } from "@/shared/lib/crm-edit";
+import { changedByLabel, changedFields, crmEditError, inputToSetting, settingToInput, nameListProblem } from "@/shared/lib/crm-edit";
 
 describe("crmEditError", () => {
   it("explains the database's answers in plain words", () => {
@@ -55,5 +55,18 @@ describe("setting inputs", () => {
     expect(inputToSetting("gaps", "2, 6").ok).toBe(false);
     expect(inputToSetting("switch", "on")).toEqual({ ok: true, value: true });
     expect(settingToInput("switch", false)).toBe("off");
+  });
+});
+
+describe("name lists (startups and investors are picked, never typed)", () => {
+  const real = ["Demo Alpha", "Demo Beta", "Demo Fund, LLC"];
+  it("accepts only exact names of real records", () => {
+    expect(nameListProblem("startups", ["Demo Alpha", "Demo Beta"], real)).toBeNull();
+    expect(nameListProblem("startups", [], real)).toBeNull();
+    expect(nameListProblem("startups", ["Demo Alpa"], real)).toContain("Demo Alpa");
+    expect(nameListProblem("startups", ["demo alpha"], real)).toContain("no startup has this exact name");
+  });
+  it("refuses a name the workflows would split at its comma", () => {
+    expect(nameListProblem("investors", ["Demo Fund, LLC"], real)).toContain("comma");
   });
 });

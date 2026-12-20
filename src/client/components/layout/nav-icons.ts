@@ -19,6 +19,7 @@ import {
   MessageSquare,
   Activity,
   KanbanSquare,
+  KeyRound,
   type LucideIcon,
 } from "lucide-react";
 import type { NavIcon } from "./nav";
@@ -44,4 +45,5 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   announce: Megaphone,
   chat: MessageSquare,
   activity: Activity,
+  access: KeyRound,
 };
