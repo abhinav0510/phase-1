@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireAdmin, type SessionUser } from "@/server/auth/session";
+import { type SessionUser } from "@/server/auth/session";
+import { requirePermission } from "@/server/auth/team-access";
 import { createAdminClient } from "@/server/integrations/supabase/admin";
 import { callN8nWebhook } from "@/server/integrations/n8n/client";
 import { getStartupRecipients } from "@/server/data/notifications";
@@ -179,7 +180,9 @@ async function dispatch(
 
 /** Send the broadcast to the chosen startups (+ any extra addresses). */
 export async function sendBroadcast(raw: unknown): Promise<SendResult> {
-  const session = await requireAdmin();
+  const gate = await requirePermission("records.edit");
+  if (!gate.ok) return gate;
+  const session = gate.session;
   const parsed = ComposeSchema.extend({ confirmCount: z.number().int() }).safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Invalid request." };
   const input = parsed.data;
@@ -227,7 +230,9 @@ export async function sendBroadcast(raw: unknown): Promise<SendResult> {
  * first selected startup's merge values so the preview matches reality.
  */
 export async function sendTestEmail(raw: unknown): Promise<SendResult> {
-  const session = await requireAdmin();
+  const gate = await requirePermission("records.edit");
+  if (!gate.ok) return gate;
+  const session = gate.session;
   const parsed = ComposeSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Invalid request." };
   const input = parsed.data;
@@ -256,7 +261,8 @@ export type SyncResult =
 
 /** Run the n8n SYNC-CONTACTS workflow now (it also runs hourly on its own). */
 export async function syncContactsNow(): Promise<SyncResult> {
-  await requireAdmin();
+  const gate = await requirePermission("records.edit");
+  if (!gate.ok) return gate;
   try {
     const r = await callN8nWebhook<{
       ok?: boolean;

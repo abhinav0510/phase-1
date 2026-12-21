@@ -2,7 +2,7 @@
 
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
-import { requireAdmin } from "@/server/auth/session";
+import { requirePermission } from "@/server/auth/team-access";
 import { createAdminClient } from "@/server/integrations/supabase/admin";
 import { startupTag } from "@/server/config/cache-tags";
 
@@ -20,7 +20,9 @@ const ReviewSchema = z.object({
  * public.startups and the Pilot sheet are not written.
  */
 export async function reviewProfile(raw: unknown): Promise<ReviewResult> {
-  const session = await requireAdmin();
+  const gate = await requirePermission("records.edit");
+  if (!gate.ok) return gate;
+  const session = gate.session;
   const parsed = ReviewSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid review." };
   const { startupId, decision, note } = parsed.data;

@@ -109,6 +109,11 @@ function test(row, col, expr) {
     case "gte": ok = compare(v, raw) !== null && compare(v, raw) >= 0; break;
     case "lt": ok = compare(v, raw) !== null && compare(v, raw) < 0; break;
     case "lte": ok = compare(v, raw) !== null && compare(v, raw) <= 0; break;
+    case "ilike": {
+      const re = new RegExp("^" + String(parseValue(raw)).replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/[*%]/g, ".*") + "$", "i");
+      ok = v !== null && v !== undefined && re.test(String(v));
+      break;
+    }
     case "in": {
       const list = raw.replace(/^\(|\)$/g, "").split(",").map((x) => x.replace(/^"|"$/g, ""));
       ok = v !== null && v !== undefined && list.includes(String(v));
@@ -218,6 +223,56 @@ function sortRows(rows, order) {
 }
 
 // ---------------------------------------------------------------- CRM editing
+// Team access (db/migrations/0022): the rules the app relies on; the full set is tested in SQL.
+function teamAccess(fn, args, res) {
+  const fail = (message) => send(res, 400, { code: "P0001", message, details: null, hint: null });
+  const members = (db.team_members ??= []);
+  const grants = (db.team_permissions ??= []);
+  const me = members.find((t) => t.user_id === args.uid && t.active !== false);
+  const allowed = me && (me.is_super_admin || grants.some((g) => g.member_id === me.id && g.permission_key === "admins.manage"));
+  if (!allowed) return fail("not_allowed: you need the admins.manage permission to manage team access");
+  const setPerms = (id, perms) => {
+    const m = members.find((t) => t.id === id);
+    if (!m) return "not_found: this team member no longer exists";
+    if (m.is_super_admin) return "invalid: the super admin always has every permission";
+    if (m.id === me.id && !perms.includes("admins.manage")) return "invalid: you cannot take away your own permission to manage the team";
+    db.team_permissions = grants.filter((g) => g.member_id !== id).concat(perms.map((k) => ({ member_id: id, permission_key: k, granted_by: me.id, granted_at: new Date().toISOString() })));
+    return null;
+  };
+  if (fn === "team_set_permissions") {
+    const err = setPerms(args.p_member, args.p_perms ?? []);
+    return err ? fail(err) : send(res, 200, null);
+  }
+  if (fn === "team_set_active") {
+    const m = members.find((t) => t.id === args.p_member);
+    if (!m) return fail("not_found: this team member no longer exists");
+    if (m.is_super_admin) return fail("invalid: the super admin cannot be switched off");
+    if (m.id === me.id) return fail("invalid: you cannot switch off your own login");
+    m.active = !!args.p_active;
+    const u = (db.app_users ?? []).find((x) => x.id === m.user_id);
+    if (u) u.active = !!args.p_active;
+    return send(res, 200, null);
+  }
+  if (fn === "team_add_member") {
+    if (members.some((t) => t.user_id === args.p_user)) return fail("invalid: this login already belongs to someone on the team");
+    let id = args.p_link;
+    if (id != null) {
+      const m = members.find((t) => t.id === id);
+      if (!m) return fail("not_found: this team member no longer exists");
+      if (m.user_id) return fail(`invalid: ${m.display_name} already has a login`);
+      Object.assign(m, { user_id: args.p_user, active: true });
+    } else {
+      const name = String(args.p_name ?? "").trim();
+      if (members.some((t) => t.display_name.toLowerCase() === name.toLowerCase())) return fail(`invalid: there is already a team member called ${name}; pick them under "Link to" instead`);
+      id = nextId++;
+      members.push({ id, display_name: name, active: true, owns_startups: false, user_id: args.p_user, is_super_admin: false });
+    }
+    const err = setPerms(id, args.p_perms ?? []);
+    return err ? fail(err) : send(res, 200, id);
+  }
+  return fail(`mock: no team function ${fn}`);
+}
+
 function crmEdit(fn, args, res) {
   const fail = (message) => send(res, 400, { code: "P0001", message, details: null, hint: null });
   const cfg = (k) => (db.app_config ?? []).find((c) => c.key === k);
@@ -353,6 +408,7 @@ function rest(req, url, body, res) {
     // CRM editing (db/migrations/0009): the checks people see. The real rules are tested in SQL
     // (db/tests/crm_edit_checks.sql); this only answers like the database does.
     if (fn.startsWith("crm_")) return crmEdit(fn, args, res);
+  if (fn.startsWith("team_")) return teamAccess(fn, args, res);
     if (fn !== "deal_board") return send(res, 404, { code: "PGRST202", message: `Could not find the function public.${fn}` });
     const rows = sortRows(filterRows("deal_board", params), url.searchParams.get("order"))
       .filter((r) => (args.owner == null || r.owner_id === args.owner) && (!args.only_active || r.is_active));
