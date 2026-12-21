@@ -145,13 +145,19 @@ const OnboardSchema = z.object({
 });
 
 /** Create the startup (one database call), then its founder login. The password is returned once, for the screen only. */
-export async function onboardStartup(raw: unknown): Promise<OnboardResult> {
+export async function onboardStartup(raw: unknown, draftId?: number | null): Promise<OnboardResult> {
   const session = await requireAdmin();
   const p = OnboardSchema.safeParse(raw);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the form." };
-  const made = await createAdminClient().rpc("crm_onboard_startup", { uid: session.authId, p: p.data });
+  const db = createAdminClient();
+  const made = await db.rpc("crm_onboard_startup", { uid: session.authId, p: p.data });
   if (made.error) return { ok: false, error: crmEditError(made.error.message).error };
   const startupId = Number((made.data as { startup_id: number }).startup_id);
+  // The draft it came from leaves the drafts list. If this fails the startup is still made; the
+  // draft can then be discarded by hand.
+  if (Number.isInteger(draftId) && (draftId as number) > 0) {
+    await db.rpc("crm_finish_startup_draft", { uid: session.authId, p_id: draftId, p_startup: startupId });
+  }
   const login = await createFounderLogin(startupId, p.data.name);
   revalidatePath("/admin/crm", "layout");
   return { ok: true, startupId, name: p.data.name, founderEmail: p.data.founder_email, login };
@@ -167,4 +173,40 @@ export async function createStartupLogin(startupId: number): Promise<{ ok: true;
   const s = await db.from("startups").select("name").eq("id", startupId).maybeSingle();
   if (s.error || !s.data) return { ok: false, error: "Unknown startup." };
   return createFounderLogin(startupId, (s.data as { name: string }).name);
+}
+
+// ---------------------------------------------------------------- Drafts of a new startup
+
+export type DraftResult = { ok: true; id: number; version: number; savedAt: string } | { ok: false; error: string; conflict?: boolean };
+
+const DraftSchema = z.object({
+  id: z.number().int().positive().nullable(),
+  version: z.number().int().positive().nullable(),
+  step: z.number().int().min(0).max(3),
+  // Only text fields and the sector code list; the database keeps only the form's own fields.
+  data: z.record(z.string(), z.union([z.string().max(500), z.array(z.string().max(60)).max(20)])),
+});
+
+/** Save the form as it is, at any step, for anyone on the team to finish later. */
+export async function saveStartupDraft(raw: unknown): Promise<DraftResult> {
+  const session = await requireAdmin();
+  const p = DraftSchema.safeParse(raw);
+  if (!p.success) return { ok: false, error: "This draft could not be saved. Check the fields and try again." };
+  const { data, error } = await createAdminClient().rpc("crm_save_startup_draft", {
+    uid: session.authId, p_id: p.data.id, p_version: p.data.id ? p.data.version : null, p_data: p.data.data, p_step: p.data.step,
+  });
+  if (error) return { ok: false, ...crmEditError(error.message) };
+  const d = data as { id: number; version: number; updated_at: string };
+  revalidatePath("/admin/crm/startups");
+  return { ok: true, id: Number(d.id), version: Number(d.version), savedAt: d.updated_at };
+}
+
+/** Remove a draft from the list (it is kept in the database). */
+export async function discardStartupDraft(id: number, version: number): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await requireAdmin();
+  if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(version)) return { ok: false, error: "Unknown draft." };
+  const { error } = await createAdminClient().rpc("crm_discard_startup_draft", { uid: session.authId, p_id: id, p_version: version });
+  if (error) return { ok: false, error: crmEditError(error.message).error };
+  revalidatePath("/admin/crm/startups");
+  return { ok: true };
 }

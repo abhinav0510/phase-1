@@ -9,6 +9,7 @@ import {
   type CrmSettingRow,
   type SettingKind,
 } from "@/shared/lib/crm-edit";
+import { draftToForm, type StartupDraftRow } from "@/shared/lib/startup-draft";
 
 export type { CrmEditAccess, CrmHistoryEntry, CrmSettingRow };
 
@@ -85,4 +86,39 @@ export async function crmTeam(db: SupabaseClient): Promise<{ id: number; name: s
   const res = await db.from("team_members").select("id,display_name,active").eq("owns_startups", true).order("display_name");
   if (res.error) throw fail("the team", res.error);
   return ((res.data ?? []) as { id: number; display_name: string; active: boolean }[]).filter((t) => t.active !== false).map((t) => ({ id: t.id, name: t.display_name }));
+}
+
+// ---------------------------------------------------------------- Drafts of a new startup (0021)
+
+type DraftDbRow = { id: number; version: number; step: number; data: unknown; created_by: string; updated_by: string; created_at: string; updated_at: string };
+
+async function draftRows(db: SupabaseClient, rows: DraftDbRow[]): Promise<StartupDraftRow[]> {
+  const ids = [...new Set(rows.flatMap((r) => [r.created_by, r.updated_by]))];
+  const names = new Map<string, string>();
+  if (ids.length) {
+    const tm = await db.from("team_members").select("user_id,display_name").in("user_id", ids);
+    if (tm.error) throw fail("the team", tm.error);
+    for (const t of (tm.data ?? []) as { user_id: string; display_name: string }[]) names.set(t.user_id, t.display_name);
+  }
+  const who = (id: string) => names.get(id) ?? "Someone on the team";
+  return rows.map((r) => ({
+    id: r.id, version: r.version, step: r.step, form: draftToForm(r.data),
+    createdBy: who(r.created_by), updatedBy: who(r.updated_by), createdAt: r.created_at, updatedAt: r.updated_at,
+  }));
+}
+
+const DRAFT_COLS = "id,version,step,data,created_by,updated_by,created_at,updated_at";
+
+/** Drafts still open (not used to create a startup, not discarded), last saved first. */
+export async function crmStartupDrafts(db: SupabaseClient): Promise<StartupDraftRow[]> {
+  const res = await db.from("startup_drafts").select(DRAFT_COLS).is("finished_at", null).is("discarded_at", null).order("updated_at", { ascending: false }).limit(100);
+  if (res.error) throw fail("the drafts", res.error);
+  return draftRows(db, (res.data ?? []) as DraftDbRow[]);
+}
+
+/** One open draft, or null when it is gone, used or discarded. */
+export async function crmStartupDraft(db: SupabaseClient, id: number): Promise<StartupDraftRow | null> {
+  const res = await db.from("startup_drafts").select(DRAFT_COLS).eq("id", id).is("finished_at", null).is("discarded_at", null).maybeSingle();
+  if (res.error) throw fail("the draft", res.error);
+  return res.data ? (await draftRows(db, [res.data as DraftDbRow]))[0] : null;
 }

@@ -245,6 +245,39 @@ function crmEdit(fn, args, res) {
     (db.startup_contacts ??= []).push({ id: nextId++, startup_id: id, email: p.founder_email, founder_name: p.founder_name, phone: p.founder_phone, is_primary: true, source: "crm" });
     return send(res, 200, { startup_id: id, name: p.name });
   }
+  // Drafts of a new startup (db/migrations/0021): only what the app relies on.
+  if (fn === "crm_save_startup_draft") {
+    const drafts = (db.startup_drafts ??= []);
+    const data = args.p_data ?? {};
+    const filled = Object.entries(data).some(([k, v]) => k !== "geography" && (Array.isArray(v) ? v.length > 0 : String(v ?? "").trim() !== ""));
+    if (!filled) return fail("invalid: fill in at least one field before saving a draft");
+    if (args.p_id == null) {
+      const d = { id: nextId++, data, step: args.p_step ?? 0, version: 1, created_by: args.uid, updated_by: args.uid, created_at: now, updated_at: now, finished_at: null, discarded_at: null, startup_id: null };
+      drafts.push(d);
+      return send(res, 200, { id: d.id, version: d.version, updated_at: d.updated_at });
+    }
+    const d = drafts.find((x) => x.id === args.p_id);
+    if (!d) return fail("not_found: this draft no longer exists");
+    if (d.finished_at) return fail("invalid: this draft was already used to create the startup; find it in the startups list");
+    if (d.discarded_at) return fail("invalid: someone discarded this draft");
+    if (d.version !== args.p_version) {
+      const who = (db.team_members ?? []).find((t) => t.user_id === d.updated_by)?.display_name ?? "someone else";
+      return fail(`conflict: ${who} saved this draft at ${d.updated_at}; reload and try again`);
+    }
+    Object.assign(d, { data, step: args.p_step ?? 0, version: d.version + 1, updated_by: args.uid, updated_at: now });
+    return send(res, 200, { id: d.id, version: d.version, updated_at: d.updated_at });
+  }
+  if (fn === "crm_discard_startup_draft" || fn === "crm_finish_startup_draft") {
+    const d = (db.startup_drafts ?? []).find((x) => x.id === args.p_id && !x.finished_at && !x.discarded_at);
+    if (fn === "crm_discard_startup_draft") {
+      if (!d) return fail("not_found: this draft no longer exists");
+      if (d.version !== args.p_version) return conflict();
+      Object.assign(d, { discarded_at: now, updated_by: args.uid, updated_at: now, version: d.version + 1 });
+    } else if (d) {
+      Object.assign(d, { finished_at: now, startup_id: args.p_startup, updated_by: args.uid, updated_at: now, version: d.version + 1 });
+    }
+    return send(res, 200, null);
+  }
   if (fn === "crm_set_setting") {
     const row = cfg(args.p_key);
     const rule = (db.setting_rules ?? []).find((r) => r.key === args.p_key);

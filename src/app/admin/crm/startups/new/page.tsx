@@ -1,14 +1,17 @@
 import { Panel } from "@/client/components/admin/ui/kit";
 import { requireAdmin } from "@/server/auth/session";
-import { getCrmEditAccess, getCrmRecordEdit } from "@/server/data/admin";
+import { getCrmEditAccess, getCrmRecordEdit, getStartupDraft } from "@/server/data/admin";
 import { BUSINESS_MODEL_CODES, SECTORS, STAGES } from "@/shared/lib/sector-taxonomy";
 import { BackLink } from "../../back-link";
 import { OnboardForm } from "./form";
 
 export const dynamic = "force-dynamic";
 
-/** Onboard a new startup: everything WF1 and WF2 need, then the founder's login (shown once). */
-export default async function OnboardStartupPage() {
+/**
+ * Onboard a new startup: everything WF1 and WF2 need, then the founder's login (shown once).
+ * With ?draft=<id>, continue a saved draft: anyone on the team may pick it up.
+ */
+export default async function OnboardStartupPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const session = await requireAdmin();
   const access = await getCrmEditAccess(session.authId);
   const back = <BackLink href="/admin/crm/startups">Back to startups</BackLink>;
@@ -26,11 +29,19 @@ export default async function OnboardStartupPage() {
       </>
     );
   }
-  const { team } = await getCrmRecordEdit("startups", "0", true);
+  const draftId = Number((await searchParams).draft);
+  const [{ team }, draft] = await Promise.all([
+    getCrmRecordEdit("startups", "0", true),
+    Number.isInteger(draftId) && draftId > 0 ? getStartupDraft(draftId) : Promise.resolve(undefined),
+  ]);
   return (
     <>
       {back}
       <OnboardForm
+        // The form stays on screen when the draft is gone: right after "Create" it is gone because it was
+        // used, and the form is showing the founder's one-time password, which must not be replaced.
+        draft={draft && draft !== "failed" ? draft : null}
+        missing={draft === null ? "gone" : draft === "failed" ? "failed" : null}
         team={team}
         sectors={SECTORS.map((s) => ({ code: s.code, label: s.label, group: s.group }))}
         stages={STAGES}

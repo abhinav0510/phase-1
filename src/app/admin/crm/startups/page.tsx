@@ -2,12 +2,14 @@ import { ExternalLink, Plus, Search } from "lucide-react";
 import { CrmDrawer } from "@/client/components/admin/crm/drawer";
 import { Chips, Facts, Pager, SheetTag, crore, list, withParams } from "@/client/components/admin/crm/ui";
 import { Empty, Note, Panel } from "@/client/components/admin/ui/kit";
+import { Table, TBody, TD, TH, THead, TR } from "@/client/components/admin/ui/table";
 import { Tabs } from "@/client/components/admin/ui/tabs";
 import { Badge } from "@/client/components/ui/badge";
 import { requireAdmin } from "@/server/auth/session";
-import { getCrmEditAccess, getCrmStartup, getCrmStartups, getReplyShare } from "@/server/data/admin";
+import { getCrmEditAccess, getCrmStartup, getCrmStartups, getReplyShare, getStartupDrafts } from "@/server/data/admin";
+import { leftInStep, leftToFill, ONBOARD_STEPS } from "@/shared/lib/startup-draft";
 import { COL } from "@/shared/lib/chart-colors";
-import { formatDate } from "@/shared/lib/utils";
+import { formatDate, formatDateTime } from "@/shared/lib/utils";
 import { DealList, Numbers, RepliesSoFar } from "../deal-list";
 import { recordTabs } from "../record-edit";
 
@@ -34,7 +36,10 @@ export default async function CrmStartupsPage({ searchParams }: { searchParams: 
     Number.isInteger(openId) ? getCrmStartup(openId) : Promise.resolve(null),
     getCrmEditAccess(session.authId),
   ]);
-  const replies = await getReplyShare(data.rows.map((s) => s.id));
+  const [replies, drafts] = await Promise.all([
+    getReplyShare(data.rows.map((s) => s.id)),
+    access.on && access.onboard ? getStartupDrafts() : Promise.resolve([]),
+  ]);
   // `panel` is the open tab of the side panel: a new or closed panel starts on its first tab again.
   const href = (changes: Record<string, string | undefined>) => withParams(PATH, sp, { open: undefined, panel: undefined, ...changes });
   const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
@@ -60,6 +65,53 @@ export default async function CrmStartupsPage({ searchParams }: { searchParams: 
           </a>
         ) : null}
       </div>
+      {drafts === null ? (
+        <Note tone="warn" style={{ marginBottom: 12 }}>Couldn&apos;t read the drafts of new startups. Reload to try again.</Note>
+      ) : drafts.length ? (
+        <div data-drafts style={{ marginBottom: 14 }}>
+          <Panel title={`Drafts of new startups (${drafts.length})`} sub="Saved part-way through Add a startup. Anyone on the team can open one and finish it.">
+            <Table>
+              <THead>
+                <TR>
+                  <TH>Startup</TH>
+                  <TH>Founder</TH>
+                  <TH>Filled in</TH>
+                  <TH>Started by</TH>
+                  <TH>Last saved</TH>
+                  <TH />
+                </TR>
+              </THead>
+              <TBody>
+                {drafts.map((d) => {
+                  const stepsDone = ONBOARD_STEPS.filter((_s, i) => !leftInStep(d.form, i)).length;
+                  const left = leftToFill(d.form);
+                  return (
+                    <TR key={d.id} data-draft-row>
+                      <TD>{d.form.name.trim() || <span className="sub">No name yet</span>}</TD>
+                      <TD>{[d.form.founder_name, d.form.founder_email].filter((x) => x.trim()).join(" · ") || "—"}</TD>
+                      <TD>
+                        {stepsDone} of {ONBOARD_STEPS.length} steps
+                        <small className="sub" style={{ display: "block" }}>{left ? `${left} field${left === 1 ? "" : "s"} left` : "Ready to create"}</small>
+                      </TD>
+                      <TD>{d.createdBy}</TD>
+                      <TD>
+                        {formatDateTime(d.updatedAt)}
+                        <small className="sub" style={{ display: "block" }}>by {d.updatedBy}</small>
+                      </TD>
+                      <TD>
+                        {/* A plain link, like the other CRM links. */}
+                        <a className="btn" href={`${PATH}/new?draft=${d.id}`} data-continue-draft>
+                          Continue
+                        </a>
+                      </TD>
+                    </TR>
+                  );
+                })}
+              </TBody>
+            </Table>
+          </Panel>
+        </div>
+      ) : null}
       <form className="filters" action={PATH}>
         <input type="hidden" name="view" value={view} />
         <label className="q">

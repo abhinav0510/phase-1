@@ -57,6 +57,8 @@ export {
   getCrmSettings,
   getCrmStartup,
   getCrmStartups,
+  getStartupDraft,
+  getStartupDrafts,
 } from "./crm";
 export {
   type ActivityShape,
