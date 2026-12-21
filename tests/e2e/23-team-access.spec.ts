@@ -55,6 +55,11 @@ test.describe("Team access", () => {
     await them.getByPlaceholder("Repeat your password").fill("viewer-new-pass-1");
     await them.getByRole("button", { name: /Set password/ }).click();
     await expect(them).toHaveURL(/\/admin/);
+    // A new login is shown the team's announcements once; close them as a new person would.
+    const notices = them.getByRole("dialog");
+    await expect(notices).toBeVisible();
+    await notices.getByRole("button", { name: /Dismiss all|Got it/ }).click();
+    await expect(notices).toHaveCount(0);
     await expect(them.locator("[data-view-only]")).toContainText("view only");
     await them.goto("/admin/users?tab=access");
     await expect(them.locator("[data-team-view-only]")).toBeVisible();

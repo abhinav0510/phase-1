@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/server/auth/session";
 import { createAdminClient } from "@/server/integrations/supabase/admin";
@@ -12,7 +11,6 @@ import { ADMIN_ROLES, type UserRole } from "@/shared/types/db";
 
 type Result = { ok: true; tempPassword: string } | { ok: false; error: string };
 
-const PATH = "/admin/users";
 
 /**
  * A new one-time password for any login. A team login's needs "Manage the team"; a founder's or
@@ -55,6 +53,9 @@ export async function resetUserPassword(userId: string): Promise<Result> {
 }
 
 // ---------------------------------------------------------------- Team access
+// No revalidatePath here: the screen updates itself after each save, every admin page reads access
+// fresh on each request, and Next 15.5 can leave a save's transition hanging while it re-streams a
+// revalidated page (the buttons then stay disabled).
 
 export type TeamResult = { ok: true } | { ok: false; error: string };
 export type NewLoginResult = { ok: true; email: string; password: string; name: string } | { ok: false; error: string };
@@ -121,7 +122,6 @@ export async function addTeamLogin(raw: unknown): Promise<NewLoginResult> {
     await undo();
     return { ok: false, error: crmEditError(added.error.message).error };
   }
-  revalidatePath(PATH);
   return { ok: true, email, password, name };
 }
 
@@ -134,7 +134,6 @@ export async function setTeamPermissions(memberId: number, perms: string[]): Pro
   if (!id.success || !list.success) return { ok: false, error: "Unknown team member or permission." };
   const { error } = await createAdminClient().rpc("team_set_permissions", { uid: gate.session.authId, p_member: id.data, p_perms: list.data });
   if (error) return { ok: false, error: crmEditError(error.message).error };
-  revalidatePath("/admin", "layout");
   return { ok: true };
 }
 
@@ -146,6 +145,5 @@ export async function setTeamActive(memberId: number, active: boolean): Promise<
   if (!id.success || typeof active !== "boolean") return { ok: false, error: "Unknown team member." };
   const { error } = await createAdminClient().rpc("team_set_active", { uid: gate.session.authId, p_member: id.data, p_active: active });
   if (error) return { ok: false, error: crmEditError(error.message).error };
-  revalidatePath(PATH);
   return { ok: true };
 }
