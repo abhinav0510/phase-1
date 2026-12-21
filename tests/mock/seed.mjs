@@ -362,6 +362,7 @@ function buildBaseSeed() {
       ],
       team_permissions: [],
       audit_log: [],
+      startup_drafts: [],
       setting_rules: [
         { key: "global_pause", sheet_key: "GLOBAL_PAUSE", kind: "switch", min_value: null, max_value: null, is_cap: false, permission: "controls.pause",
           used_by: "WF1, WF2, reply agent", grp: "Pause", sort: 1, label: "Pause all deal sharing", help: "Stops matching and sending until switched back." },

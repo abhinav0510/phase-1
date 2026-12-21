@@ -1,12 +1,13 @@
 "use client";
 
-import { Copy } from "lucide-react";
+import { Copy, Save, Trash2 } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
 import { SheetTag } from "@/client/components/admin/crm/ui";
 import { Kv, Note, Panel } from "@/client/components/admin/ui/kit";
-import { cn } from "@/shared/lib/utils";
-import { onboardStartup, type OnboardResult } from "../../actions";
+import { EMPTY_STARTUP_FORM as EMPTY, hasContent, leftInStep, ONBOARD_STEPS as STEPS, type StartupDraftRow, type StartupForm } from "@/shared/lib/startup-draft";
+import { cn, formatDateTime } from "@/shared/lib/utils";
+import { discardStartupDraft, onboardStartup, saveStartupDraft, type OnboardResult } from "../../actions";
 
 type Option = { code: string; label: string };
 
@@ -31,24 +32,6 @@ function Step({ title, sheet, open, children }: { title: string; sheet: string; 
   );
 }
 
-const EMPTY = {
-  name: "", sector: "", stage: "", owner_id: "", founder_name: "", founder_email: "", founder_phone: "", location: "",
-  raise_cr: "", arr_cr: "", revenue: "", desk: "", send_day: "", mailbox: "", deck_link: "",
-  sector_codes: [] as string[], business_model: "", stage_code: "", geography: "India",
-};
-
-/** The steps, the required fields of each, and the words in the server's answer that point at one. */
-const STEPS: { title: string; sheet: string; required: (keyof typeof EMPTY)[]; about: RegExp }[] = [
-  {
-    title: "Company and founder",
-    sheet: "STARTUPS + Founders Info",
-    required: ["name", "owner_id", "sector", "stage", "founder_name", "founder_email", "founder_phone"],
-    about: /startup name|a startup called|\bowner\b|founder|sector is|stage is/i,
-  },
-  { title: "Fundraise", sheet: "STARTUPS", required: ["raise_cr", "revenue"], about: /raise|revenue|number/i },
-  { title: "Sharing setup", sheet: "STARTUPS", required: ["desk", "send_day", "mailbox", "deck_link"], about: /desk|send day|mailbox|link/i },
-  { title: "Matching profile", sheet: "STARTUP_PROFILE", required: ["business_model", "stage_code", "geography", "sector_codes"], about: /sector code|business model|stage code|geography/i },
-];
 const LAST = STEPS.length - 1;
 /** Plain links: a full load, so "Add another startup" starts with an empty form. */
 const LIST = "/admin/crm/startups";
@@ -56,18 +39,26 @@ const NEW = `${LIST}/new`;
 
 /** The form, then the one-time screen with the founder's login. */
 export function OnboardForm(props: {
+  /** A saved draft to continue, or null for a new startup. */
+  draft: StartupDraftRow | null;
+  /** The address names a draft that is no longer open, or could not be read. */
+  missing?: "gone" | "failed" | null;
   team: { id: number; name: string }[];
   sectors: (Option & { group: string })[];
   stages: Option[];
   models: Option[];
 }) {
-  const [f, setF] = useState(EMPTY);
-  const [step, setStep] = useState(0);
+  const [f, setF] = useState<StartupForm>(props.draft?.form ?? EMPTY);
+  const [step, setStep] = useState(props.draft?.step ?? 0);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // The draft this form saves into: none until the first "Save as draft".
+  const [draft, setDraft] = useState(props.draft ? { id: props.draft.id, version: props.draft.version } : null);
+  const [saved, setSaved] = useState<{ at: string; form: StartupForm } | null>(props.draft ? { at: props.draft.updatedAt, form: props.draft.form } : null);
+  const [saving, startSave] = useTransition();
   const [done, setDone] = useState<Extract<OnboardResult, { ok: true }> | null>(null);
   const form = useRef<HTMLFormElement>(null);
-  const set = (k: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+  const set = (k: keyof StartupForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setF({ ...f, [k]: e.target.value });
   const toggleCode = (code: string) =>
     setF({ ...f, sector_codes: f.sector_codes.includes(code) ? f.sector_codes.filter((c) => c !== code) : [...f.sector_codes, code] });
@@ -96,13 +87,16 @@ export function OnboardForm(props: {
     setError(null);
     start(async () => {
       const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
-      const r = await onboardStartup({
-        ...f,
-        owner_id: Number(f.owner_id) || 0,
-        raise_cr: num(f.raise_cr),
-        arr_cr: f.arr_cr.trim() === "" ? null : num(f.arr_cr),
-        location: f.location || undefined,
-      });
+      const r = await onboardStartup(
+        {
+          ...f,
+          owner_id: Number(f.owner_id) || 0,
+          raise_cr: num(f.raise_cr),
+          arr_cr: f.arr_cr.trim() === "" ? null : num(f.arr_cr),
+          location: f.location || undefined,
+        },
+        draft?.id ?? null,
+      );
       if (r.ok) {
         setDone(r);
         window.scrollTo({ top: 0 });
@@ -115,19 +109,62 @@ export function OnboardForm(props: {
     });
   };
 
-  if (done) return <Handover r={done} />;
+  /** Save what is typed so far, with no checks, so anyone on the team can finish it later. */
+  const saveDraft = () => {
+    if (saving || pending) return;
+    if (!hasContent(f)) return setError("Fill in at least one field before saving a draft.");
+    setError(null);
+    startSave(async () => {
+      const r = await saveStartupDraft({ id: draft?.id ?? null, version: draft?.version ?? null, step, data: f });
+      if (!r.ok) return setError(r.error);
+      setDraft({ id: r.id, version: r.version });
+      setSaved({ at: r.savedAt, form: f });
+      // The address now opens this draft, so a reload or a shared link continues it.
+      window.history.replaceState(null, "", `${NEW}?draft=${r.id}`);
+    });
+  };
 
-  const left = (i: number) => STEPS[i].required.filter((k) => (Array.isArray(f[k]) ? f[k].length === 0 : !String(f[k]).trim())).length;
+  const discard = () => {
+    if (!draft || saving || pending) return;
+    if (!window.confirm("Discard this draft? It leaves the drafts list for everyone.")) return;
+    startSave(async () => {
+      const r = await discardStartupDraft(draft.id, draft.version);
+      if (!r.ok) return setError(r.error);
+      window.location.href = LIST;
+    });
+  };
+
+  if (done) return <Handover r={done} />;
+  if (props.missing) {
+    return (
+      <Panel title="Continue a draft">
+        <p data-draft-missing>
+          {props.missing === "gone"
+            ? "This draft is no longer open: it was used to create the startup, or someone discarded it."
+            : "Couldn't open this draft. Reload to try again."}
+        </p>
+      </Panel>
+    );
+  }
+
+  const left = (i: number) => leftInStep(f, i);
+  const unsaved = saved ? JSON.stringify(saved.form) !== JSON.stringify(f) : false;
   const groups = [...new Set(props.sectors.map((s) => s.group))];
   return (
     <form ref={form} onSubmit={submit} noValidate data-onboard-form>
       <div className="ph">
         <div>
-          <h2>Add a startup</h2>
+          <h2>{props.draft ? `Continue the draft${props.draft.form.name.trim() ? `: ${props.draft.form.name.trim()}` : ""}` : "Add a startup"}</h2>
           <p>
             Everything the workflows need to match and share it. It starts as <b>Onboarding</b>: nothing is shared until you set it
-            Active on its panel. The founder&apos;s login is created at the end.
+            Active on its panel. The founder&apos;s login is created at the end. You can save it as a draft at any step, and anyone on
+            the team can finish it from the startups list.
           </p>
+          {props.draft ? (
+            <p className="sub" data-draft-by>
+              Started by {props.draft.createdBy} on {formatDateTime(props.draft.createdAt)}. Last saved by {props.draft.updatedBy}.
+            </p>
+          ) : null}
         </div>
       </div>
       <div className="steps">
@@ -242,9 +279,28 @@ export function OnboardForm(props: {
       </Step>
 
       {error ? <Note tone="bad" role="alert" data-onboard-error>{error}</Note> : null}
+      {saved && !error ? (
+        <Note tone={unsaved ? "warn" : "ok"} data-draft-saved>
+          {unsaved
+            ? `Draft saved at ${formatDateTime(saved.at)}. Changes since then are not saved yet.`
+            : `Draft saved at ${formatDateTime(saved.at)}. Anyone on the team can finish it from Startups, under Drafts.`}
+        </Note>
+      ) : null}
       <div className="row sp" style={{ marginTop: 16 }}>
-        <a href={LIST} className="btn">Cancel</a>
         <span className="row">
+          <a href={LIST} className="btn">Cancel</a>
+          {draft ? (
+            <button type="button" className="btn" onClick={discard} disabled={saving || pending} data-discard-draft>
+              <Trash2 className="ic" aria-hidden />
+              Discard draft
+            </button>
+          ) : null}
+        </span>
+        <span className="row">
+          <button type="button" className="btn" onClick={saveDraft} disabled={saving || pending} data-save-draft>
+            <Save className="ic" aria-hidden />
+            {saving ? "Saving…" : "Save as draft"}
+          </button>
           {step > 0 ? (
             <button type="button" className="btn" onClick={() => setStep(step - 1)}>
               Back

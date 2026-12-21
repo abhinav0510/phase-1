@@ -20,7 +20,8 @@ import {
   type CrmStartupQuery,
 } from "@/server/data/v1/crm";
 import { dealBoardPage, dealOwners, lastRefresh } from "@/server/data/v1/deal-board";
-import { crmEditAccess, crmHistory, crmSettingRows, crmTeam, NO_EDITING, type CrmEditAccess } from "@/server/data/v1/crm-edit";
+import { crmEditAccess, crmHistory, crmSettingRows, crmStartupDraft, crmStartupDrafts, crmTeam, NO_EDITING, type CrmEditAccess } from "@/server/data/v1/crm-edit";
+import type { StartupDraftRow } from "@/shared/lib/startup-draft";
 import { NAME_LISTS, type NameKind } from "@/shared/lib/crm-edit";
 import { listNames } from "./names";
 
@@ -125,4 +126,22 @@ export async function getCrmRecordEdit(table: "startups" | "investors" | "deals"
   ]);
   /** hasLogin: true / false for a startup (null when unknown or not a startup). */
   return { history, team, hasLogin: login };
+}
+
+/** Drafts of new startups, for the startups list. A read failure shows no drafts, never a broken page. */
+export async function getStartupDrafts(): Promise<StartupDraftRow[] | null> {
+  try {
+    return await crmStartupDrafts(createAdminClient());
+  } catch {
+    return null;
+  }
+}
+
+/** One open draft to continue: null when gone; "failed" when it could not be read. */
+export async function getStartupDraft(id: number): Promise<StartupDraftRow | null | "failed"> {
+  try {
+    return await crmStartupDraft(createAdminClient(), id);
+  } catch {
+    return "failed";
+  }
 }
