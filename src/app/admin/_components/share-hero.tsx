@@ -10,7 +10,7 @@ import { HERO } from "@/shared/lib/chart-colors";
 /** Weekdays per range: 30, 60 and 90 days back. */
 const RANGES = [30, 60, 90] as const;
 
-/** The navy card that leads the dashboard: deals shared today, and shares and replies per weekday. */
+/** The navy card that leads the dashboard: deals sent today, and deals sent and replies per weekday. */
 export function ShareHero({
   days,
   shared,
@@ -29,7 +29,7 @@ export function ShareHero({
   const from = days.findIndex((d) => d.age < range);
   const d = days.slice(from).map((x) => x.day);
   const series = [
-    { name: "Deals shared", color: HERO.shared, v: shared.slice(from) },
+    { name: "Deals sent", color: HERO.shared, v: shared.slice(from) },
     ...(replies ? [{ name: "Replies", color: HERO.replies, v: replies.slice(from) }] : []),
   ];
   const label = table ? "Show the graph" : "Show the figures as a table";
@@ -37,7 +37,7 @@ export function ShareHero({
     <section className="card navy c8">
       <header>
         <div>
-          <h2>{replies ? "Deals shared and replies" : "Deals shared"}</h2>
+          <h2>{replies ? "Deals sent and replies" : "Deals sent"}</h2>
           <p>Weekdays only. Move over the graph to read a day.</p>
         </div>
         <div className="seg">
@@ -58,7 +58,7 @@ export function ShareHero({
           rows={d.map((k, i) => [fullDay(k), ...series.map((s) => s.v[i])]).reverse()}
         />
       ) : (
-        <Chart spec={{ type: "area", h: 206, dark: true, label: "Deals shared and replies per day", x: d.map(shortDay), titles: d.map(fullDay), series }} />
+        <Chart spec={{ type: "area", h: 206, dark: true, label: "Deals sent and replies per day", x: d.map(shortDay), titles: d.map(fullDay), series }} />
       )}
       <Legend items={series.map((s) => ({ label: s.name, color: s.color }))} />
     </section>
