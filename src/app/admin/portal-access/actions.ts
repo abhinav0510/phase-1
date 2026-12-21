@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/server/auth/session";
+import { requirePermission } from "@/server/auth/team-access";
 import { createAdminClient } from "@/server/integrations/supabase/admin";
 import { emailsInCell } from "@/server/auth/investor-access";
 import { logActivity } from "@/server/data/activity";
@@ -32,7 +32,9 @@ async function startupExists(id: number) {
 }
 
 export async function grantAccess(formData: FormData): Promise<void> {
-  const session = await requireAdmin();
+  const gate = await requirePermission("records.edit");
+  if (!gate.ok) return;
+  const session = gate.session;
   const investorId = int(formData.get("investorId"));
   const startupId = int(formData.get("startupId"));
   if (!investorId || !(await investorExists(investorId))) return;
@@ -57,7 +59,9 @@ export async function grantAccess(formData: FormData): Promise<void> {
 }
 
 export async function revokeAccess(formData: FormData): Promise<void> {
-  const session = await requireAdmin();
+  const gate = await requirePermission("records.edit");
+  if (!gate.ok) return;
+  const session = gate.session;
   const investorId = int(formData.get("investorId"));
   if (!investorId) return;
   const admin = createAdminClient();
@@ -70,7 +74,9 @@ export async function revokeAccess(formData: FormData): Promise<void> {
 }
 
 export async function addLoginEmail(formData: FormData): Promise<void> {
-  const session = await requireAdmin();
+  const gate = await requirePermission("records.edit");
+  if (!gate.ok) return;
+  const session = gate.session;
   const investorId = int(formData.get("investorId"));
   const email = emailsInCell(String(formData.get("email") ?? ""))[0];
   if (!investorId || !email) return;
@@ -84,7 +90,8 @@ export async function addLoginEmail(formData: FormData): Promise<void> {
 }
 
 export async function removeLoginEmail(formData: FormData): Promise<void> {
-  await requireAdmin();
+  const gate = await requirePermission("records.edit");
+  if (!gate.ok) return;
   const investorId = int(formData.get("investorId"));
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   if (!investorId || !email) return;
@@ -97,7 +104,9 @@ export async function removeLoginEmail(formData: FormData): Promise<void> {
 }
 
 export async function linkConclusion(formData: FormData): Promise<void> {
-  const session = await requireAdmin();
+  const gate = await requirePermission("records.edit");
+  if (!gate.ok) return;
+  const session = gate.session;
   const ffId = String(formData.get("ffId") ?? "").trim();
   const meetingId = int(formData.get("meetingId"));
   if (!ffId || !meetingId) return;

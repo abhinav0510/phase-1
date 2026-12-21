@@ -200,3 +200,4 @@ html:has(.adm){scroll-padding-top:130px}
 :where(.adm) .np .none{padding:10px;color:var(--mute);font-size:14px}
 /* Room under an open list, so the page (and the menu beside it) reaches its end. */
 .adm:has(.np [role=listbox]) main{padding-bottom:320px}
+:where(.adm) .adm-viewonly{margin:0 0 14px;border:1px solid #cdd8e6;background:#f4f7fb;border-radius:10px;padding:9px 13px;font-size:14px}

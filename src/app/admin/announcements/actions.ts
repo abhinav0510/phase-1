@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireAdmin } from "@/server/auth/session";
+import { requirePermission } from "@/server/auth/team-access";
 import { createAdminClient } from "@/server/integrations/supabase/admin";
 
 export type AnnouncementResult = { ok: true } | { ok: false; error: string };
@@ -27,7 +27,9 @@ function refresh() {
 }
 
 export async function createAnnouncement(raw: unknown): Promise<AnnouncementResult> {
-  const session = await requireAdmin();
+  const gate = await requirePermission("records.edit");
+  if (!gate.ok) return gate;
+  const session = gate.session;
   const parsed = CreateSchema.safeParse(raw);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid announcement." };
@@ -66,7 +68,8 @@ export async function setAnnouncementActive(
   id: number,
   active: boolean,
 ): Promise<AnnouncementResult> {
-  await requireAdmin();
+  const gate = await requirePermission("records.edit");
+  if (!gate.ok) return gate;
   if (!IdSchema.safeParse(id).success) return { ok: false, error: "Invalid id." };
   const admin = createAdminClient();
   const { error } = await admin
@@ -79,7 +82,8 @@ export async function setAnnouncementActive(
 }
 
 export async function deleteAnnouncement(id: number): Promise<AnnouncementResult> {
-  await requireAdmin();
+  const gate = await requirePermission("records.edit");
+  if (!gate.ok) return gate;
   if (!IdSchema.safeParse(id).success) return { ok: false, error: "Invalid id." };
   const admin = createAdminClient();
   // Dismissals cascade via the foreign key.

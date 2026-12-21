@@ -9,6 +9,8 @@ import { getAdminKpis, getContactEmailsByStartup, listAppUsers } from "@/server/
 import { ADMIN_ROLES, type AppUser } from "@/shared/types/db";
 import { formatDate } from "@/shared/lib/utils";
 import { ResetPasswordButton } from "./reset-password-button";
+import { TeamAccessPanel } from "./team-access";
+import { can, listTeam, teamAccessOrViewOnly } from "@/server/auth/team-access";
 
 export const dynamic = "force-dynamic";
 
@@ -23,11 +25,13 @@ const COLUMNS = [
 ];
 
 export default async function AdminUsers() {
-  await requireAdmin();
-  const [users, kpis, contactEmails] = await Promise.all([
+  const session = await requireAdmin();
+  const [users, kpis, contactEmails, access, team] = await Promise.all([
     listAppUsers(),
     getAdminKpis(),
     getContactEmailsByStartup(),
+    teamAccessOrViewOnly(session.authId),
+    listTeam().catch(() => null),
   ]);
   const founders = users.filter((u) => u.role === "founder");
   const admins = users.filter((u) => ADMIN_ROLES.includes(u.role));
@@ -121,6 +125,16 @@ export default async function AdminUsers() {
         items={[
           { key: "all", label: "All accounts", count: users.length, content: accounts(users) },
           { key: "team", label: "Team", count: admins.length, content: accounts(admins) },
+          {
+            key: "access",
+            label: "Team access",
+            count: team?.filter((m) => m.hasLogin && m.active).length,
+            content: team ? (
+              <TeamAccessPanel members={team} canManage={can(access, "admins.manage")} meId={access.memberId} />
+            ) : (
+              <Note tone="warn">Couldn&apos;t read the team. Reload to try again.</Note>
+            ),
+          },
           { key: "founders", label: "Founders", count: founders.length, content: accounts(founders) },
           { key: "how", label: "How founder logins are made", content: how },
         ]}
