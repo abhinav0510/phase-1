@@ -202,7 +202,8 @@ begin
   insert into migration.id_map
   select distinct on (1, 2) 'STARTUPS', migration.norm(migration.cell(cells, 'startup')), 'startups', sid, p_snapshot
     from s_in where sid is not null order by 1, 2, sheet_row
-  on conflict (tab, legacy_key) do update set new_id = excluded.new_id, snapshot_id = excluded.snapshot_id;
+  on conflict (tab, legacy_key) do update set new_id = excluded.new_id, snapshot_id = excluded.snapshot_id
+    where migration.id_map.new_id is distinct from excluded.new_id;  -- unchanged: not rewritten
 
   insert into migration.row_outcomes
   select p_snapshot, 'STARTUPS', sheet_row,
@@ -257,7 +258,8 @@ begin
   insert into migration.id_map
   select distinct on (1, 2) 'INVESTORS', migration.norm(migration.cell(cells, 'investor')), 'investors', iid, p_snapshot
     from i_in where iid is not null order by 1, 2, sheet_row
-  on conflict (tab, legacy_key) do update set new_id = excluded.new_id, snapshot_id = excluded.snapshot_id;
+  on conflict (tab, legacy_key) do update set new_id = excluded.new_id, snapshot_id = excluded.snapshot_id
+    where migration.id_map.new_id is distinct from excluded.new_id;  -- unchanged: not rewritten
 
   insert into migration.row_outcomes
   select p_snapshot, 'INVESTORS', sheet_row,
@@ -508,7 +510,8 @@ begin
   insert into migration.id_map
   select distinct on (k.code) 'PIPELINE', k.code, 'deals', d.id, p_snapshot
     from p_ok k join deals d on d.deal_code = k.keep_code order by k.code, k.sheet_row
-  on conflict (tab, legacy_key) do update set new_id = excluded.new_id, snapshot_id = excluded.snapshot_id;
+  on conflict (tab, legacy_key) do update set new_id = excluded.new_id, snapshot_id = excluded.snapshot_id
+    where migration.id_map.new_id is distinct from excluded.new_id;  -- unchanged: not rewritten
 
   -- Emails that went out: the first share and each follow-up marked done.
   create temp table p_msg on commit drop as
