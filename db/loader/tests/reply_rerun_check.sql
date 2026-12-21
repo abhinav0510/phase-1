@@ -67,6 +67,13 @@ select pg_temp.expect('2  changed to a real reply: new event added, counted, his
 select pg_temp.snap('test-rerun-3', 'Asked for founder call');
 select pg_temp.load('test-rerun-3');
 select pg_temp.expect('3  same sheet again: nothing added', 2, true, 'meeting_request');
+do $$ begin
+  -- The id map keeps the snapshot the deal was first mapped in: an unchanged row is not rewritten.
+  if (select snapshot_id from migration.id_map where tab = 'PIPELINE' and legacy_key = 'DTEST-RERUN') is distinct from 'test-rerun-1' then
+    raise exception '3  same sheet again: the id map row was rewritten';
+  end if;
+  raise notice 'ok  3b unchanged id map row not rewritten';
+end $$;
 
 select pg_temp.snap('test-rerun-4', 'Out of office, no return date');
 select pg_temp.load('test-rerun-4');
