@@ -29,19 +29,22 @@ async function expectTile(page: any, label: string, value: number) {
 }
 
 test.describe("deal sharing", () => {
-  test("the dashboard card shows today's deals shared and opens the page", async ({ page }) => {
+  test("the dashboard card shows every deal sent today and opens the page", async ({ page }) => {
     await asTeam(page);
     await page.goto("/admin");
     await settle(page);
     const card = page.locator("[data-deals-today]");
-    await expect(card).toContainText("Deals shared today");
-    await expect(card).toContainText(/^3/);
+    await expect(card).toContainText("Deals sent today");
+    // Five sheet rows went out today: three pairs for the first time, two sent again.
+    await expect(card.locator(".n")).toHaveText("5");
+    await expect(card).toContainText("3 to new investors, 2 sent again");
     await expect(card).toContainText(/\d+ this week · \d+ this month/);
     await expect(card).toHaveAttribute("href", "/admin/deal-sharing");
     await page.goto("/admin/deal-sharing");
     await expect(page.locator("main")).toContainText("Deal sharing");
-    // The page and the card agree.
+    // The page counts pairs, and names the same five rows.
     await expectTile(page, "Deals shared", 3);
+    await expect(tile(page, "Deals shared")).toContainText("5 sheet rows (some shared again)");
   });
 
   test("today lists each deal once, with the investor's response, and explains repeat rows", async ({ page }) => {

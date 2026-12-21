@@ -51,11 +51,15 @@ export default async function AdminDashboard() {
   const today = istToday(now);
   const ready = dealData.state === "ready";
   const pairs = ready ? categorizedPairs(dealData.rows, dealData.meetings) : [];
-  // Counted exactly like the Deal sharing page (and the daily report): pairs first shared in the period.
-  const count = (period?: string) => totalsFor(pairs, dealData.rows, resolvePeriod({ period }, now)).shares;
-  const deals = ready ? { today: count(), week: count("week"), month: count("month") } : null;
+  // Every deal sent, reshares and digest deals included (PIPELINE rows with deal_shared = Yes).
+  // The Deal sharing page and the daily report count pairs instead: a startup counted once per
+  // investor firm, on the day it first reached that firm.
+  const totals = (period?: string) => totalsFor(pairs, dealData.rows, resolvePeriod({ period }, now));
+  const day = ready ? totals() : null;
+  const deals = day ? { today: day.rowShares, firstTime: day.shares, week: totals("week").rowShares, month: totals("month").rowShares } : null;
 
-  const perDay = tally(pairs, (p) => p.date.slice(0, 10));
+  const sent = dealData.rows.filter((r) => r.deal_shared?.trim() === "Yes" && /^\d{4}-\d\d-\d\d/.test(r.date_shared?.trim() ?? ""));
+  const perDay = tally(sent, (r) => r.date_shared!.trim().slice(0, 10));
   // Sharing runs on weekdays; a weekend day is drawn only when something was shared on it.
   const weekdays = weekdaysBack(DAYS, today, (d) => !!perDay[d]);
   const replies = work && Object.fromEntries(work.map((w) => [w.day, w.replies]));
@@ -92,12 +96,16 @@ export default async function AdminDashboard() {
           shared={weekdays.map((d) => perDay[d] ?? 0)}
           replies={replies ? weekdays.map((d) => replies[d] ?? 0) : null}
         >
-          <a className="hero" href="/admin/deal-sharing" data-deals-today aria-label="Deals shared today: open deal sharing">
+          <a className="hero" href="/admin/deal-sharing" data-deals-today aria-label="Deals sent today: open deal sharing">
             <span className="n">{deals ? deals.today : "—"}</span>
             <dl>
               <div>
-                <dt>Deals shared today</dt>
-                <dd>{deals ? `${deals.week} this week · ${deals.month} this month` : "PIPELINE sync not set up"}</dd>
+                <dt>Deals sent today</dt>
+                <dd>
+                  {deals
+                    ? `${deals.firstTime} to new investors, ${deals.today - deals.firstTime} sent again · ${deals.week} this week · ${deals.month} this month`
+                    : "PIPELINE sync not set up"}
+                </dd>
               </div>
             </dl>
           </a>
