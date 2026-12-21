@@ -152,6 +152,9 @@ test.describe("company logo", () => {
     await expect.poll(async () => (await state("startup_branding")).find((b) => b.startup_id === ID.zeta)?.logo_path).toBeTruthy();
     await page.locator("#logo").getByRole("button", { name: /Remove|confirm|sure/i }).click();
     await expect.poll(async () => (await state("startup_branding")).find((b) => b.startup_id === ID.zeta)?.logo_path ?? null).toBeNull();
+    // The page reloads itself to show the change; going elsewhere before that reload is done
+    // would be cut short by it.
+    await expect(page.locator("#logo")).toContainText("Logo removed. Your initials are shown instead.");
     await page.goto("/dashboard");
     await expect(page.getByTitle("Add your company logo")).toBeVisible();
   });
