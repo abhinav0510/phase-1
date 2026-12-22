@@ -21,7 +21,7 @@ export type { CrmEditAccess, CrmHistoryEntry, CrmSettingRow };
 
 const fail = (what: string, e: { code?: string; message: string }) => new Error(`Could not read ${what}: ${e.code || e.message}`);
 
-export const NO_EDITING: CrmEditAccess = { on: false, records: false, caps: false, pause: false, aboveSafe: false, onboard: false };
+export const NO_EDITING: CrmEditAccess = { on: false, records: false, caps: false, pause: false, aboveSafe: false, onboard: false, templates: false };
 
 export async function crmEditAccess(db: SupabaseClient, authId: string): Promise<CrmEditAccess> {
   const [flag, member] = await Promise.all([
@@ -33,11 +33,11 @@ export async function crmEditAccess(db: SupabaseClient, authId: string): Promise
   const on = (flag.data as { value: unknown } | null)?.value === true;
   const m = member.data as { id: number; is_super_admin: boolean; active: boolean } | null;
   if (!m || m.active === false) return { ...NO_EDITING, on };
-  if (m.is_super_admin) return { on, records: true, caps: true, pause: true, aboveSafe: true, onboard: true };
+  if (m.is_super_admin) return { on, records: true, caps: true, pause: true, aboveSafe: true, onboard: true, templates: true };
   const perms = await db.from("team_permissions").select("permission_key").eq("member_id", m.id);
   if (perms.error) throw fail("your permissions", perms.error);
   const has = new Set(((perms.data ?? []) as { permission_key: string }[]).map((p) => p.permission_key));
-  return { on, records: has.has("records.edit"), caps: has.has("controls.caps"), pause: has.has("controls.pause"), aboveSafe: has.has("controls.caps_above_safe"), onboard: has.has("startups.onboard") };
+  return { on, records: has.has("records.edit"), caps: has.has("controls.caps"), pause: has.has("controls.pause"), aboveSafe: has.has("controls.caps_above_safe"), onboard: has.has("startups.onboard"), templates: has.has("templates.edit") };
 }
 
 /** Every setting the CRM can change, in screen order, with its current value. */

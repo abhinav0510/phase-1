@@ -283,6 +283,19 @@ function crmEdit(fn, args, res) {
   const audit = (table, rowId, before, after) =>
     (db.audit_log ??= []).push({ id: nextId++, table_name: table, row_id: String(rowId), op: "update", changed_by: `user:${args.uid}`, changed_at: now, old_row: before, new_row: { ...after } });
   const conflict = () => fail(`conflict: changed by someone else at ${new Date().toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" })} IST; reload and try again`);
+  // Email templates (db/migrations/0025): the rules are checked by the app first (templateProblem).
+  if (fn === "crm_set_template") {
+    const t = (db.email_templates ?? []).find((x) => x.key === args.p_key);
+    if (!t) return fail(`not_found: template ${args.p_key}`);
+    if (t.version !== args.p_version) return conflict();
+    const before = { subject: t.subject, body_html: t.body_html };
+    if (!String(args.p_key).startsWith("COLD_")) t.subject = String(args.p_subject ?? "").trim();
+    t.body_html = String(args.p_body ?? "").replace(/\r\n/g, "\n").trimEnd();
+    t.version += 1;
+    t.updated_at = now;
+    audit("email_templates", t.key, before, { subject: t.subject, body_html: t.body_html });
+    return send(res, 200, t);
+  }
   if (fn === "crm_onboard_startup") {
     const p = args.p ?? {};
     const key = (n) => String(n ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -407,6 +420,14 @@ function rest(req, url, body, res) {
     }
     // CRM editing (db/migrations/0009): the checks people see. The real rules are tested in SQL
     // (db/tests/crm_edit_checks.sql); this only answers like the database does.
+    if (fn === "founder_investor_email") {
+      // As migration 0024: the startup's cells from the sheet copy and the sender's templates.
+      const row = (db.sheet_startups ?? []).find((r) => r.startup_id === Number(args.p_startup_id));
+      if (!row) return send(res, 200, { startup: null, templates: {} });
+      const keys = ["INITIAL", "FU1", "FU2", "FU3", "COLD_INITIAL", "COLD_FU1", "COLD_FU2", "COLD_FU3"];
+      const templates = Object.fromEntries(db.email_templates.filter((t) => keys.includes(t.key)).map((t) => [t.key, { subject: t.subject, body: t.body_html }]));
+      return send(res, 200, { startup: row.cells, templates });
+    }
     if (fn.startsWith("crm_")) return crmEdit(fn, args, res);
   if (fn.startsWith("team_")) return teamAccess(fn, args, res);
     if (fn !== "deal_board") return send(res, 404, { code: "PGRST202", message: `Could not find the function public.${fn}` });

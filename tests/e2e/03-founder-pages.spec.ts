@@ -94,6 +94,7 @@ test.describe("navigation", () => {
     await asFounder(page, ID.alpha);
     const tabs: [string, RegExp, RegExp][] = [
       ["/pitch-deck", /pitch-deck/, /Pitch Deck/],
+      ["/investor-email", /investor-email/, /Investor Email/],
       ["/overview", /overview/, /Overview/],
       ["/financials", /financials/, /Financials/],
       ["/meetings", /meetings/, /Meetings/],
@@ -306,7 +307,7 @@ test.describe("weekly reports", () => {
 });
 
 test.describe("a startup with almost no data", () => {
-  for (const path of ["/dashboard", "/overview", "/financials", "/meetings", "/pitch-deck", "/profile"]) {
+  for (const path of ["/dashboard", "/overview", "/financials", "/meetings", "/pitch-deck", "/investor-email", "/profile"]) {
     test(`${path} still loads`, async ({ page }) => {
       await asFounder(page, ID.eta);
       const res = await page.goto(path);

@@ -452,14 +452,14 @@ export async function crmNames(db: SupabaseClient, startupIds: number[], investo
 export interface CrmSettings {
   config: { key: string; value: unknown; description: string | null; updated_at: string | null }[];
   workflows: { workflow: string; label: string | null; enabled: boolean | null; paused_reason: string | null; schedule_note: string | null }[];
-  templates: { key: string; subject: string | null; version: number | null; updated_at: string | null }[];
+  templates: { key: string; subject: string | null; body_html: string | null; notes: string | null; version: number | null; updated_at: string | null }[];
 }
 
 export async function crmSettings(db: SupabaseClient): Promise<CrmSettings> {
   const [config, workflows, templates] = await Promise.all([
     db.from("app_config").select("key,value,description,updated_at").order("key"),
     db.from("workflow_controls").select("workflow,label,enabled,paused_reason,schedule_note").order("workflow"),
-    db.from("email_templates").select("key,subject,version,updated_at").order("key"),
+    db.from("email_templates").select("key,subject,body_html,notes,version,updated_at").order("key"),
   ]);
   if (config.error) throw fail("settings", config.error);
   if (workflows.error) throw fail("workflow controls", workflows.error);
