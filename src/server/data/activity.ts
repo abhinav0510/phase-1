@@ -27,6 +27,9 @@ export type PortalAction =
   | "thesis_sync_failed"
   | "profile_updated"
   | "figures_uploaded"
+  | "figures_entered"
+  | "figures_edited_by_team"
+  | "profile_edited_by_team"
   | "founder_synced"
   | "founder_sync_failed"
   | "password_reset_requested";
@@ -76,6 +79,9 @@ export const ACTION_LABELS: Record<string, string> = {
   thesis_sync_failed: "Thesis NOT copied to INVESTOR_CRITERIA",
   profile_updated: "Founder updated their profile",
   figures_uploaded: "Founder uploaded figures",
+  figures_entered: "Founder entered figures",
+  figures_edited_by_team: "Team edited a founder's figures",
+  profile_edited_by_team: "Team edited a founder's profile",
   founder_synced: "Founder's data copied to the Pilot sheet",
   founder_sync_failed: "Founder's data NOT copied to the Pilot sheet",
   password_reset_requested: "Founder asked for a password reset link",

@@ -467,6 +467,10 @@ export default async function StartupDetailPage({
             ) : null}
             <StatusBadge value={startup.bucket} kind="bucket" />
             <StatusBadge value={startup.status} kind="startup" />
+            <a href={`/admin/startups/${startup.id}/founder-details`} className="btn s" data-founder-details-link>
+              <Pencil className="ic" aria-hidden />
+              Edit founder details
+            </a>
             <a href={`/admin/crm/startups?view=all&open=${startup.id}`} className="btn s">
               <Pencil className="ic" aria-hidden />
               Edit in the CRM

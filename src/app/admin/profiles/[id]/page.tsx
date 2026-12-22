@@ -44,9 +44,14 @@ export default async function AdminProfileReview({
           </>
         }
         actions={
-          <a href={`/admin/startups/${startupId}`} className="btn">
-            Open startup record
-          </a>
+          <div className="row">
+            <a href={`/admin/startups/${startupId}/founder-details`} className="btn" data-founder-details-link>
+              Edit founder details
+            </a>
+            <a href={`/admin/startups/${startupId}`} className="btn">
+              Open startup record
+            </a>
+          </div>
         }
       />
       <div className="g">

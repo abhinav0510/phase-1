@@ -122,7 +122,7 @@ export function MonthlyFiguresPrompt({ due }: { due: PromptDue }) {
               {due.month ? `Add your ${due.monthLabel} figures` : `Add your ${due.fyLabel} revenue`}
             </h2>
             <p className="mt-1 text-sm text-navy-500">
-              Takes a minute. Only {due.month ? "this month" : "this year"} is saved; the figures you uploaded before stay as
+              Takes a minute. Only {due.month ? "this month" : "this year"} is saved; the figures you added before stay as
               they are.
             </p>
           </div>

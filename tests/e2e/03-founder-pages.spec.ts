@@ -18,6 +18,7 @@ test.describe("dashboard", () => {
     await expect(page.getByRole("button", { name: /Demo Capital/ }).first()).toBeVisible();
     // Financials have their own tab, the raise is on Overview, and the header holds the only profile prompt.
     await expect(page.locator("#financials-upload")).toHaveCount(0);
+    await expect(page.locator("#figures-editor")).toHaveCount(0);
     await expect(page.getByText("Outreach pipeline")).toHaveCount(0);
     await expect(page.getByText("Current ask")).toHaveCount(0);
     await expect(page.getByText(/Complete your profile for the best matches/i)).toHaveCount(0);
@@ -138,7 +139,9 @@ test.describe("financials", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Financials" })).toBeVisible();
     await expect(page.getByText("Annual revenue (ARR)").first()).toBeVisible();
     await expect(page.getByText("Monthly revenue (MRR)")).toBeVisible();
-    await expect(page.locator("#financials-upload")).toBeVisible();
+    await expect(page.locator("#figures-editor")).toBeVisible();
+    // The Excel template is still there, folded away.
+    await expect(page.locator("#financials-upload")).toBeAttached();
     // Nothing saved by this founder yet, so the prompt to add financials stays.
     await expect(page.getByRole("link", { name: "Add your financials" })).toBeVisible();
   });
@@ -151,7 +154,8 @@ test.describe("financials", () => {
   test("asks for last year's revenue, and no projections", async ({ page }) => {
     await expect(page.getByText("Previous year's record", { exact: true })).toBeVisible();
     await expect(page.getByText(/Not added yet: FY \d{4}-\d{2}$/)).toBeVisible();
-    await expect(page.getByText("Projections", { exact: true })).toHaveCount(0);
+    // The checklist asks for past figures only; projections are optional (typed in the figures card).
+    await expect(page.locator("#annual-numbers").getByText(/projection/i)).toHaveCount(0);
   });
   test("the button goes straight to the financials form", async ({ page }) => {
     await page.getByRole("link", { name: "Add your financials" }).click();

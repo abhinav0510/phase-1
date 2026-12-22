@@ -10,6 +10,7 @@ import { requireFounder } from "@/server/auth/session";
 import { createAdminClient } from "@/server/integrations/supabase/admin";
 import { isMisNotReady } from "@/server/data/mis";
 import { parseFinancialsWorkbook, parseMonthEntry } from "@/server/validators/financials-upload";
+import { applyFiguresEdit, type FiguresEditResult } from "@/server/data/financials-edit";
 import { MIS_BUCKET, MIS_MAX_BYTES, cleanFileName, sniffSpreadsheet } from "@/server/validators/mis";
 
 export type FinancialsUploadResult =
@@ -141,4 +142,16 @@ export async function saveMonthlyFigures(formData: FormData): Promise<MonthlyFig
   }
   await evaluateTriggers({ startupId: session.startupId }).catch(() => 0);
   return { ok: true };
+}
+
+export type { FiguresEditResult } from "@/server/data/financials-edit";
+
+/**
+ * Save the figures typed on the Financials page (in place of the Excel template). Only the
+ * months and years sent change: filled ones are saved, emptied ones removed; the rest stay.
+ * The startup comes from the verified session only. Never writes public.startups.
+ */
+export async function saveFinancialFigures(raw: unknown): Promise<FiguresEditResult> {
+  const session = await requireFounder();
+  return applyFiguresEdit(session.startupId, raw, { portal: "founder", actorUserId: session.authId });
 }

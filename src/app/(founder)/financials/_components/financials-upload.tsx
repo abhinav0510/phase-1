@@ -57,7 +57,7 @@ export function FinancialsUpload({ ready, summary }: { ready: boolean; summary: 
             <FileSpreadsheet className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-tide">Your monthly and yearly figures</h2>
+            <h2 className="text-base font-semibold text-tide">Upload the Excel template</h2>
             <p className="mt-0.5 max-w-2xl text-sm text-navy-500">
               Download the template: the months and years are already filled in, so just type your revenue, MRR,
               expenses and projections in ₹ lakh, then upload it to draw your charts. Uploading again replaces your
