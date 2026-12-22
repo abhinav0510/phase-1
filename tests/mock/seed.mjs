@@ -22,13 +22,30 @@ const date = (daysFromNow) => iso(daysFromNow).slice(0, 10);
 const NOW = "2026-10-01T10:00:00Z";
 /** An IST calendar day relative to today, as the PIPELINE sheet writes it. */
 const istDay = (daysFromToday) => new Date(Date.now() + 5.5 * 3600e3 + daysFromToday * 86400000).toISOString().slice(0, 10);
-const pipe = (n, startup, investor, deal_shared, date_shared, extra = {}) => ({
+/**
+ * A sharing date relative to the day the row is READ, not the day the mock started. A CI run
+ * that starts before midnight IST and reaches the "today" tests after it must still see these
+ * rows as shared today. Writing the field turns it into a plain value.
+ */
+const istDayLive = (daysFromToday) => ({ istDayLive: daysFromToday });
+const liveDate = (row, field) => {
+  const offset = row[field]?.istDayLive;
+  if (offset === undefined) return row;
+  Object.defineProperty(row, field, {
+    enumerable: true,
+    configurable: true,
+    get: () => istDay(offset),
+    set(v) { Object.defineProperty(row, field, { value: v, writable: true, enumerable: true, configurable: true }); },
+  });
+  return row;
+};
+const pipe = (n, startup, investor, deal_shared, date_shared, extra = {}) => liveDate({
   deal_id: `D${String(n).padStart(5, "0")}`, row_no: n + 1, startup, owner: "Aditya", investor, investor_domains: [],
   match_type: "Exact match", deal_shared, date_shared, channel: "Email", thread_id: null, fu1_date: null, fu2_date: null, fu3_date: null,
   last_contact: null, next_action: null, investor_response: null, pass_reason: null, meeting_scheduled: null, meeting_date: null,
   meetings_held: null, meeting_outcome: null, deal_status: null, pause: null, current_stage: null, synced_at: new Date(Date.now() - 5 * 60000).toISOString(),
   ...extra,
-});
+}, "date_shared");
 
 const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 export const USER = {
@@ -331,19 +348,19 @@ function buildBaseSeed() {
       ],
       // The Pilot sheet's PIPELINE tab, as n8n SYNC-PIPELINE mirrors it.
       pipeline_deals: [
-        pipe(1, "Demo Alpha Foods", "Demo Capital - Partner A", "Yes", istDay(0), { investor_response: "Interested / Reviewing" }),
-        pipe(2, "Demo Alpha Foods", "Passed Partners", "Yes", istDay(0), { investor_response: "Pass", pass_reason: "Too early" }),
-        pipe(3, "Demo Beta Labs", "Queue Ventures", "Yes", istDay(0)),
+        pipe(1, "Demo Alpha Foods", "Demo Capital - Partner A", "Yes", istDayLive(0), { investor_response: "Interested / Reviewing" }),
+        pipe(2, "Demo Alpha Foods", "Passed Partners", "Yes", istDayLive(0), { investor_response: "Pass", pass_reason: "Too early" }),
+        pipe(3, "Demo Beta Labs", "Queue Ventures", "Yes", istDayLive(0)),
         // The same firm again today: still one deal shared.
-        pipe(4, "Demo Alpha Foods", "Demo Capital - Partner B", "Yes", istDay(0)),
-        pipe(5, "Demo Gamma Robotics", "Lok Capital", "Yes", istDay(-1), { investor_response: "Meeting requested" }),
+        pipe(4, "Demo Alpha Foods", "Demo Capital - Partner B", "Yes", istDayLive(0)),
+        pipe(5, "Demo Gamma Robotics", "Lok Capital", "Yes", istDayLive(-1), { investor_response: "Meeting requested" }),
         pipe(6, "Demo Delta Retail", "Peak XV", "Yes", "2026-09-14", { investor_response: "Passed - not in thesis" }),
         pipe(7, "Demo Delta Retail", "12 Flags VC", "Yes", "2026-09-14"),
         // Not shared: never counted.
-        pipe(8, "Demo Delta Retail", "Inflection Point", "No", istDay(0)),
+        pipe(8, "Demo Delta Retail", "Inflection Point", "No", istDayLive(0)),
         // First shared in September and sent again today: counts on 2 September, not today.
         pipe(9, "Demo Beta Labs", "Peak XV", "Yes", "2026-09-02", { investor_response: "Questions" }),
-        pipe(10, "Demo Beta Labs", "Peak XV", "Yes", istDay(0)),
+        pipe(10, "Demo Beta Labs", "Peak XV", "Yes", istDayLive(0)),
         pipe(11, "Demo Beta Labs", "Beta Only Ventures", "Yes", "2026-09-20", { investor_response: "Pass" }),
         pipe(12, "Demo Zeta Mobility", "Demo Dollar Fund", "Yes", "2026-09-25"),
         // Matched but not shared: one queued, one dropped. The team sees both on the admin
