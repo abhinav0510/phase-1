@@ -85,7 +85,7 @@ test.describe("Team access", () => {
     await expect(page.locator("[data-team-msg]")).toContainText("Saved");
     await expect(row.locator("[data-access-level]")).toHaveText("Edit data and n8n settings");
     expect(await grantsOf(viewer.id)).toEqual(
-      ["controls.caps", "controls.caps_above_safe", "controls.pause", "matching.run", "queue.manage", "records.edit", "startups.onboard", "thesis.approve", "visibility.manage"],
+      ["controls.caps", "controls.caps_above_safe", "controls.pause", "matching.run", "queue.manage", "records.edit", "startups.onboard", "templates.edit", "thesis.approve", "visibility.manage"],
     );
     await them.goto("/admin");
     await expect(them.locator("[data-view-only]")).toHaveCount(0);

@@ -21,6 +21,7 @@ export const PERMISSION_GROUPS = [
       { key: "controls.pause", label: "Pause and resume deal sharing", help: "The pause switches the workflows read." },
       { key: "controls.caps", label: "Change sending limits and timings", help: "Daily limits, follow-up gaps and the other workflow settings, up to the safe limit." },
       { key: "controls.caps_above_safe", label: "Set limits above the safe limit", help: null },
+      { key: "templates.edit", label: "Edit the email templates", help: "The subject and text of the emails the workflows send. Used from the next email." },
     ],
   },
   {

@@ -138,6 +138,8 @@ export interface CrmEditAccess {
   aboveSafe: boolean;
   /** startups.onboard: add a new startup and create its founder login. */
   onboard: boolean;
+  /** templates.edit: change the email templates the workflows send. */
+  templates: boolean;
 }
 
 export interface CrmSettingRow {

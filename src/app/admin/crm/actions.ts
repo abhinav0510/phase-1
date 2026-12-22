@@ -6,7 +6,8 @@ import { requireAdmin } from "@/server/auth/session";
 import { createAdminClient } from "@/server/integrations/supabase/admin";
 import { crmEditError, NAME_LISTS, nameListProblem, type CrmEditResult } from "@/shared/lib/crm-edit";
 import { createFounderLogin } from "@/server/auth/founder-login";
-import { getCrmEditAccess, listNames } from "@/server/data/admin";
+import { getCrmEditAccess, getCrmSettings, listNames } from "@/server/data/admin";
+import { templateProblem } from "@/shared/lib/email-html";
 
 /**
  * Saving edits from the CRM. Each action checks the session, then calls one database function with
@@ -209,4 +210,23 @@ export async function discardStartupDraft(id: number, version: number): Promise<
   if (error) return { ok: false, error: crmEditError(error.message).error };
   revalidatePath("/admin/crm/startups");
   return { ok: true };
+}
+
+const TemplateSchema = z.object({
+  key: z.string().min(1).max(200),
+  version: z.number().int().positive(),
+  subject: z.string().max(300, "Keep the subject under 300 characters."),
+  body: z.string().max(20000, "Keep the email text under 20,000 characters."),
+});
+
+/** One email template (TEMPLATES): checked here for a quick answer, and again by the database. */
+export async function saveCrmTemplate(raw: unknown): Promise<CrmEditResult> {
+  const p = TemplateSchema.safeParse(raw);
+  if (!p.success) return bad(p.error);
+  await requireAdmin();
+  const cur = (await getCrmSettings()).templates.find((t) => t.key === p.data.key);
+  if (!cur) return { ok: false, error: "This template no longer exists. Reload the page." };
+  const problem = templateProblem(p.data.key, { subject: cur.subject, body: cur.body_html }, p.data.subject, p.data.body);
+  if (problem) return { ok: false, error: problem };
+  return call("crm_set_template", { p_key: p.data.key, p_version: p.data.version, p_subject: p.data.subject, p_body: p.data.body });
 }

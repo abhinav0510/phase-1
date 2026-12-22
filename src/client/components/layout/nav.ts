@@ -36,6 +36,7 @@ export const FOUNDER_NAV: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
   { label: "Financials", href: "/financials", icon: "financials" },
   { label: "Pitch Deck", href: "/pitch-deck", icon: "documents" },
+  { label: "Investor Email", href: "/investor-email", icon: "mail" },
   { label: "Meetings", href: "/meetings", icon: "meetings" },
   { label: "Chats", href: "/chats", icon: "chat" },
   { label: "Overview", href: "/overview", icon: "round" },

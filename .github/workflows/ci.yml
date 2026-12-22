@@ -114,6 +114,10 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/team_access_checks.sql
       - name: Sheet refresh scratch tables stay out of the backups
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/scratch_tables_checks.sql
+      - name: Founders see the email sent about their startup
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/founder_investor_email_checks.sql
+      - name: Editing the email templates
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/crm_template_edit_checks.sql
       - name: Jobs write only what changed
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/write_only_changes_checks.sql
       - name: Calendar events become meetings

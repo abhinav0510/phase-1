@@ -201,3 +201,7 @@ html:has(.adm){scroll-padding-top:130px}
 /* Room under an open list, so the page (and the menu beside it) reaches its end. */
 .adm:has(.np [role=listbox]) main{padding-bottom:320px}
 :where(.adm) .adm-viewonly{margin:0 0 14px;border:1px solid #cdd8e6;background:#f4f7fb;border-radius:10px;padding:9px 13px;font-size:14px}
+/* CRM Settings → a template's full text, opened from its name. */
+:where(.adm) [data-template-panel] mark{background:#e6f1fb;color:#0a4f86;border-radius:5px;padding:0 4px;font-weight:600}
+:where(.adm) [data-template-panel] .tpl-body{background:var(--wash);border:1px solid var(--line);border-radius:12px;padding:14px 16px;line-height:1.65;overflow-wrap:anywhere}
+:where(.adm) [data-template-panel] .tpl-body p{margin:.5em 0}:where(.adm) [data-template-panel] .tpl-body ul,:where(.adm) [data-template-panel] .tpl-body ol{padding-left:22px;margin:.5em 0}:where(.adm) [data-template-panel] .tpl-body ul{list-style:disc}:where(.adm) [data-template-panel] .tpl-body ol{list-style:decimal}

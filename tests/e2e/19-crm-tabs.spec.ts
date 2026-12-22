@@ -115,7 +115,7 @@ test.describe("CRM tabs (team only, read-only)", () => {
     await expect(page.locator("main")).toContainText("cell B19 on the CONFIG tab");
     await expect(page.locator("main")).toContainText("New investors per mailbox per day");
     await expect(page.locator("main")).toContainText("09:30–18:30 IST, Mon Tue Wed Thu Fri");
-    await expect(page.locator("main")).toContainText("{{startup}} | {{one_liner}}");
+    await expect(page.locator("main")).toContainText("{{StartupName}} | {{Sector}} | Raising {{FundraiseAmount}}");
     await expect(page.locator("[data-replaces]")).toContainText("PIPELINE");
   });
 

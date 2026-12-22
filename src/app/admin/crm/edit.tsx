@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Kv, Note, Panel } from "@/client/components/admin/ui/kit";
 import { NamePicker } from "@/client/components/admin/ui/name-picker";
 import { Tabs } from "@/client/components/admin/ui/tabs";
@@ -17,7 +17,8 @@ import {
   type NameKind,
   type NameRow,
 } from "@/shared/lib/crm-edit";
-import { createStartupLogin, saveCrmDeal, saveCrmInvestor, saveCrmSetting, saveCrmStartup } from "./actions";
+import { allowedFields, isAnonymousTemplate, TEMPLATE_FIELD, templateProblem } from "@/shared/lib/email-html";
+import { createStartupLogin, saveCrmDeal, saveCrmInvestor, saveCrmSetting, saveCrmStartup, saveCrmTemplate } from "./actions";
 
 /**
  * The CRM's edit screens (shown only once editing is switched on). Every save goes through a server
@@ -443,5 +444,76 @@ export function CreateLoginButton({ startupId }: { startupId: number }) {
       </button>
       {result && !result.ok ? <Note tone="bad">{result.error}</Note> : null}
     </div>
+  );
+}
+
+/**
+ * Edit one email template (CRM Settings → Email templates). The fields the sender fills are buttons
+ * that insert {{Field}} where the cursor is; the same checks as the database run as you type.
+ */
+export function TemplateEdit(props: { templateKey: string; version: number; subject: string | null; body: string | null }) {
+  const current = { subject: props.subject, body: props.body };
+  const anon = isAnonymousTemplate(props.templateKey);
+  const [subject, setSubject] = useState(props.subject ?? "");
+  const [body, setBody] = useState(props.body ?? "");
+  const box = useRef<HTMLTextAreaElement>(null);
+  const { pending, error, conflict, notice, run } = useSave();
+  const changed = subject !== (props.subject ?? "") || body !== (props.body ?? "");
+  const problem = changed ? templateProblem(props.templateKey, current, subject, body) : null;
+  const insert = (field: string) => {
+    const el = box.current;
+    const token = `{{${field}}}`;
+    const at = el ? el.selectionStart : body.length;
+    const end = el ? el.selectionEnd : body.length;
+    setBody(body.slice(0, at) + token + body.slice(end));
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(at + token.length, at + token.length);
+    });
+  };
+  return (
+    <EditBox
+      title="Edit this template"
+      footer={
+        <>
+          {problem ? <Note tone="warn" data-template-problem>{problem}</Note> : null}
+          <Problem error={error} conflict={conflict} />
+          <Notice text={notice} />
+          <div className="row" style={{ gap: 8, marginTop: 8 }}>
+            <button type="button" className="btn p" data-save-template disabled={pending || !changed || !!problem}
+              onClick={() => run(() => saveCrmTemplate({ key: props.templateKey, version: props.version, subject, body }))}>
+              {pending ? "Saving…" : "Save template"}
+            </button>
+            {changed ? (
+              <button type="button" className="btn" disabled={pending} onClick={() => { setSubject(props.subject ?? ""); setBody(props.body ?? ""); }}>
+                Undo my changes
+              </button>
+            ) : null}
+          </div>
+          <p className="sub" style={{ marginTop: 8 }}>The workflows use the saved text from the next email they send.</p>
+        </>
+      }
+    >
+      <Row
+        wide
+        label="Subject"
+        hint={anon ? "Anonymous emails always use each startup's own anonymous subject line, so this one can't be changed here." : undefined}
+      >
+        <input value={subject} onChange={(e) => setSubject(e.target.value)} disabled={anon} data-template-subject-input />
+      </Row>
+      <Row wide label="Email text">
+        <textarea ref={box} value={body} onChange={(e) => setBody(e.target.value)} rows={14} style={{ fontFamily: "inherit", lineHeight: 1.55 }} data-template-body-input />
+      </Row>
+      <div className="w">
+        <p className="sub" style={{ marginBottom: 6 }}>Insert a field where the cursor is:</p>
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          {allowedFields(props.templateKey, current).map((f) => (
+            <button key={f} type="button" className="btn" style={{ minHeight: 30, padding: "0 10px", fontWeight: 500 }} title={TEMPLATE_FIELD[f]} onClick={() => insert(f)} data-insert-field={f}>
+              {`{{${f}}}`}
+            </button>
+          ))}
+        </div>
+      </div>
+    </EditBox>
   );
 }

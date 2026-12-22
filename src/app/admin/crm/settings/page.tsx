@@ -1,3 +1,4 @@
+import { CrmDrawer } from "@/client/components/admin/crm/drawer";
 import { SheetTag, ist } from "@/client/components/admin/crm/ui";
 import { Empty, Note, Panel } from "@/client/components/admin/ui/kit";
 import { Table, THead, TH, TBody, TR, TD } from "@/client/components/admin/ui/table";
@@ -6,7 +7,8 @@ import { Badge } from "@/client/components/ui/badge";
 import { requireAdmin } from "@/server/auth/session";
 import { getCrmEditAccess, getCrmSettingEditor, getCrmSettings } from "@/server/data/admin";
 import { STEP_LABEL } from "@/shared/lib/deal-timeline";
-import { History, SettingsEditor } from "../edit";
+import { TEMPLATE_FIELD, templateFields, templateHtml } from "@/shared/lib/email-html";
+import { History, SettingsEditor, TemplateEdit } from "../edit";
 
 export const dynamic = "force-dynamic";
 
@@ -47,9 +49,28 @@ const REPLACES: [string, string][] = [
   ["Settings", "CONFIG + TEMPLATES"],
 ];
 
+/** What each template in TEMPLATES is for, as the sender (WF2) uses it. */
+const TEMPLATE_USE: Record<string, string> = {
+  INITIAL: "First email to an investor who knows Sidana",
+  INITIAL_ROUTING: "First email that asks the firm to pass it on",
+  FU1: "Follow-up 1",
+  FU2: "Follow-up 2",
+  FU3: "Follow-up 3",
+  COLD_INITIAL: "Anonymous first email to a new investor",
+  COLD_THREAD_INITIAL: "Anonymous first email in an intro thread",
+  COLD_FU1: "Anonymous follow-up 1",
+  COLD_FU2: "Anonymous follow-up 2",
+  COLD_FU3: "Anonymous follow-up 3",
+  ONBOARDING_INTRO: "Introduces Sidana to a new firm",
+};
+
+const TEMPLATES_PATH = "/admin/crm/settings?tab=templates";
+const templateHref = (key: string) => `${TEMPLATES_PATH}&open=${encodeURIComponent(key)}`;
+
 /** CRM Settings (sheet: CONFIG + TEMPLATES): what the senders run with, read-only. */
-export default async function CrmSettingsPage() {
+export default async function CrmSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const session = await requireAdmin();
+  const sp = await searchParams;
   const [{ config, workflows, templates }, access] = await Promise.all([getCrmSettings(), getCrmEditAccess(session.authId)]);
   const editor = access.on ? await getCrmSettingEditor() : null;
   const pause = config.find((c) => c.key === "global_pause");
@@ -125,8 +146,11 @@ export default async function CrmSettingsPage() {
             {templates.map((t) => (
               <TR key={t.key}>
                 <TD>
-                  <span className="nm">{t.key}</span>
-                  {STEP_LABEL[t.key] ? <small>{STEP_LABEL[t.key]}</small> : null}
+                  <a href={templateHref(t.key)} className="nm" data-template-link={t.key} style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 3 }}>
+                    {t.key}
+                  </a>
+                  {TEMPLATE_USE[t.key] || STEP_LABEL[t.key] ? <small>{TEMPLATE_USE[t.key] ?? STEP_LABEL[t.key]}</small> : null}
+                  {!t.body_html?.trim() ? <small>No text · {t.notes || "not used"}</small> : null}
                 </TD>
                 <TD>{t.subject ?? "—"}</TD>
                 <TD className="nu">{t.version ?? "—"}</TD>
@@ -188,9 +212,12 @@ export default async function CrmSettingsPage() {
     </Panel>
   );
 
+  const openTemplate = sp.open ? templates.find((t) => t.key === sp.open) : undefined;
+
   return (
     <>
       <h2 className="sr-only">Settings</h2>
+      {openTemplate ? <TemplatePanel t={openTemplate} canEdit={access.on && access.templates} /> : null}
       <Tabs
         label="CRM settings"
         items={[
@@ -212,5 +239,67 @@ export default async function CrmSettingsPage() {
         ]}
       />
     </>
+  );
+}
+
+/** The full template, opened from its name: subject, text with the {{fields}} marked, and what each field is. */
+function TemplatePanel({ t, canEdit }: { t: Awaited<ReturnType<typeof getCrmSettings>>["templates"][number]; canEdit: boolean }) {
+  const fields = templateFields(t.subject, t.body_html);
+  return (
+    <CrmDrawer
+      closeHref={TEMPLATES_PATH}
+      eyebrow="sheet: TEMPLATES"
+      title={t.key}
+      subtitle={TEMPLATE_USE[t.key] ?? STEP_LABEL[t.key]}
+      badges={
+        <>
+          <Badge tone="gray">Version {t.version ?? "—"}</Badge>
+          {t.notes ? <Badge tone="amber">{t.notes}</Badge> : null}
+        </>
+      }
+    >
+      <div data-template-panel={t.key} style={{ display: "grid", gap: 16 }}>
+        <Panel title="Subject">
+          <div data-template-subject dangerouslySetInnerHTML={{ __html: t.subject ? templateHtml(t.subject) : "—" }} />
+        </Panel>
+        <Panel title="Email text" sub={`Last changed ${ist(t.updated_at)}`}>
+          {t.body_html?.trim() ? (
+            <div data-template-body className="tpl-body" dangerouslySetInnerHTML={{ __html: templateHtml(t.body_html) }} />
+          ) : (
+            <Empty title="This template has no text" />
+          )}
+        </Panel>
+        {fields.length ? (
+          <Panel title="Filled in for each email" sub="The sender replaces each highlighted field">
+            <Table>
+              <THead>
+                <tr>
+                  <TH>Field</TH>
+                  <TH>Filled with</TH>
+                </tr>
+              </THead>
+              <TBody>
+                {fields.map((f) => (
+                  <TR key={f}>
+                    <TD>
+                      <mark>{`{{${f}}}`}</mark>
+                    </TD>
+                    <TD>{TEMPLATE_FIELD[f] ?? "—"}</TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </Panel>
+        ) : null}
+        {canEdit && t.version !== null && t.body_html?.trim() ? (
+          <TemplateEdit templateKey={t.key} version={t.version} subject={t.subject} body={t.body_html} />
+        ) : (
+          <Note>
+            {canEdit ? "This row has no email text, so there is nothing to edit." : "Read-only for you. Someone with the \"Edit the email templates\" permission can change it."}{" "}
+            The workflows read this text from the database copy of the TEMPLATES tab each run.
+          </Note>
+        )}
+      </div>
+    </CrmDrawer>
   );
 }
