@@ -79,8 +79,8 @@ test.describe("profile answers from uploaded figures", () => {
     await uploadedMonths(ID.theta, 5);
     await asFounder(page, ID.theta);
     await page.goto("/financials");
-    await expect(page.getByText("Worked out from your uploaded figures. Check it on My Profile, then save.")).toBeVisible();
-    await expect(page.getByText(/From your uploaded figures: .* MRR of ₹5 L × 12/)).toBeVisible();
+    await expect(page.getByText("Worked out from your monthly and yearly figures. Check it on My Profile, then save.")).toBeVisible();
+    await expect(page.getByText(/From your figures: .* MRR of ₹5 L × 12/)).toBeVisible();
     await expect(page.getByText("₹60.00 L", { exact: true })).toBeVisible();
     // Last year still missing: the reminder and its button stay.
     await expect(page.getByRole("link", { name: "Add your financials" })).toBeVisible();

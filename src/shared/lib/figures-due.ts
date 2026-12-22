@@ -108,3 +108,39 @@ export const shortMonth = (month: string) => {
   const [y, m] = month.split("-").map(Number);
   return `${SHORT[m - 1]} ${y}`;
 };
+
+export interface EditorPeriods {
+  /** The last finished months (YYYY-MM), newest first: four for founders, more for the team. */
+  months: string[];
+  /** Closed financial years for actual revenue, newest first. */
+  pastFys: number[];
+  /** This financial year and later, for projected revenue. */
+  projectionFys: number[];
+}
+
+/** How many past months the Financials page asks for. */
+export const EDITOR_MONTHS = 4;
+
+/**
+ * What the Financials page lets founders type, in place of the Excel template: the last four
+ * finished months, the last three closed years, and this year plus three as projections.
+ * Years they already have figures for are added, so no saved year is out of reach.
+ */
+export function editorPeriods(
+  saved: { years: { fy_start: number; kind: string }[] },
+  now = new Date(),
+  monthCount = EDITOR_MONTHS,
+): EditorPeriods {
+  const t = ist(now);
+  const y = t.getUTCFullYear();
+  const m0 = t.getUTCMonth();
+  const thisFy = m0 >= 3 ? y : y - 1;
+  const months = Array.from({ length: monthCount }, (_, i) => ym(y, m0 - 1 - i));
+  const past = new Set([thisFy - 1, thisFy - 2, thisFy - 3]);
+  const ahead = new Set([thisFy, thisFy + 1, thisFy + 2, thisFy + 3]);
+  for (const r of saved.years) {
+    if (r.kind === "actual" && r.fy_start < thisFy) past.add(r.fy_start);
+    if (r.kind === "projected" && r.fy_start >= thisFy) ahead.add(r.fy_start);
+  }
+  return { months, pastFys: [...past].sort((a, b) => b - a), projectionFys: [...ahead].sort((a, b) => a - b) };
+}

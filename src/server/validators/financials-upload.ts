@@ -214,3 +214,87 @@ export function parseMonthEntry(
   if (!monthRow && !yearRow) return { ok: false, errors: ["Add your figures, then save."] };
   return { ok: true, month: monthRow, year: yearRow };
 }
+
+export interface FiguresEdit {
+  /** Months to save; a month with all three amounts empty is removed. */
+  months: { month: string; revenue?: string; mrr?: string; expenses?: string }[];
+  /** Years to save; an empty revenue removes that year. */
+  years: { fy: number; kind: "actual" | "projected"; revenue?: string }[];
+}
+
+export type FiguresEditParse =
+  | { ok: true; save: { months: MonthRow[]; years: YearRow[] }; remove: { months: string[]; years: { fy_start: number; kind: "actual" | "projected" }[] } }
+  | { ok: false; errors: string[] };
+
+/**
+ * Check the figures typed on the Financials page. Same rules as the template: ₹ lakh,
+ * numbers from 0 up, only finished months, past years as actuals and this year onwards as
+ * projections. Only the rows sent change; every other month and year stays.
+ */
+export function parseFiguresEdit(input: FiguresEdit, now = new Date()): FiguresEditParse {
+  const errors: string[] = [];
+  const add = (msg: string) => {
+    if (errors.length < 20) errors.push(msg);
+  };
+  const thisMonth = currentMonth(now);
+  const thisFy = fyStartOf(now);
+  const save = { months: [] as MonthRow[], years: [] as YearRow[] };
+  const remove = { months: [] as string[], years: [] as { fy_start: number; kind: "actual" | "projected" }[] };
+
+  const seenM = new Set<string>();
+  for (const row of input.months.slice(0, MAX_ROWS)) {
+    const month = parseMonth(row.month ?? "");
+    if (!month) {
+      add("One of the months isn't valid. Reload the page and try again.");
+      continue;
+    }
+    const name = monthName(month);
+    if (month >= thisMonth) {
+      add(`${name} hasn't finished yet.`);
+      continue;
+    }
+    if (seenM.has(month)) continue;
+    seenM.add(month);
+    const v = { revenue: amount(row.revenue ?? ""), mrr: amount(row.mrr ?? ""), expenses: amount(row.expenses ?? "") };
+    const bad = Object.entries(v).filter(([, x]) => x === "bad").map(([k]) => (k === "mrr" ? "MRR" : k[0].toUpperCase() + k.slice(1)));
+    if (bad.length) {
+      add(`${name}: ${bad.join(", ")} must be a number in ₹ lakh, like 12.5.`);
+      continue;
+    }
+    if (v.revenue === null && v.mrr === null && v.expenses === null) remove.months.push(month);
+    else save.months.push({ month, revenue_inr_l: v.revenue as number | null, mrr_inr_l: v.mrr as number | null, expenses_inr_l: v.expenses as number | null });
+  }
+
+  const seenY = new Set<string>();
+  for (const row of input.years.slice(0, 40)) {
+    const fy = Number(row.fy);
+    if (!Number.isInteger(fy) || fy < 2000 || fy > 2100 || (row.kind !== "actual" && row.kind !== "projected")) {
+      add("One of the years isn't valid. Reload the page and try again.");
+      continue;
+    }
+    if (row.kind === "actual" && fy >= thisFy) {
+      add(`${fyLabel(fy)} isn't over yet. Add it as a projection.`);
+      continue;
+    }
+    if (row.kind === "projected" && fy < thisFy) {
+      add(`${fyLabel(fy)} is already over. Add it as an actual year.`);
+      continue;
+    }
+    const key = `${fy}:${row.kind}`;
+    if (seenY.has(key)) continue;
+    seenY.add(key);
+    const rev = amount(row.revenue ?? "");
+    if (rev === "bad") add(`${fyLabel(fy)}: revenue must be a number in ₹ lakh, like 450.`);
+    else if (rev === null) remove.years.push({ fy_start: fy, kind: row.kind });
+    else save.years.push({ fy_start: fy, kind: row.kind, revenue_inr_l: rev });
+  }
+
+  if (errors.length) return { ok: false, errors };
+  if (!save.months.length && !save.years.length && !remove.months.length && !remove.years.length) {
+    return { ok: false, errors: ["Nothing has changed."] };
+  }
+  return { ok: true, save, remove };
+}
+
+const LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const monthName = (m: string) => `${LONG[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;

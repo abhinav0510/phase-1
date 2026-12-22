@@ -40,6 +40,7 @@ test.describe("financials template", () => {
   test("a filled-in template draws the charts and the year table", async ({ page }) => {
     await asFounder(page, ID.zeta);
     await page.goto("/financials");
+    await page.getByText("Prefer Excel? Upload the template instead").click();
     await expect(page.getByRole("link", { name: /Download template/ })).toHaveAttribute("href", "/api/founder/financials-template");
     await pickFile(page, "#financials-file", 
       file("Zeta financials.xlsx", {

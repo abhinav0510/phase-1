@@ -24,6 +24,8 @@ import {
   gainIf,
 } from "@/client/components/founder/ui";
 import { FinancialsUpload } from "./_components/financials-upload";
+import { FiguresEditor } from "./_components/figures-editor";
+import { editorPeriods } from "@/shared/lib/figures-due";
 import { RevenueExpensesChart, YearlyRevenueChart } from "./_components/financial-charts";
 import { fyLabel as fyLabelOf, latestMrr, monthLabel, monthlySeries, sheetAnswers, yearRows as buildYearRows, yearSeries } from "./_components/financials-model";
 import { Stagger, Item, Reveal } from "@/client/components/founder/motion";
@@ -88,7 +90,7 @@ export default async function Financials() {
     ? [
         fin.months.length ? `${fin.months.length} month${fin.months.length === 1 ? "" : "s"} (${monthLabel(fin.months[0].month)} to ${monthLabel(fin.months.at(-1)!.month)})` : null,
         fin.years.length ? `${fin.years.length} year${fin.years.length === 1 ? "" : "s"}` : null,
-      ].filter(Boolean).join(" and ") + " on file from your last upload."
+      ].filter(Boolean).join(" and ") + " on file."
     : null;
 
   return (
@@ -121,7 +123,7 @@ export default async function Financials() {
                 title="Annual revenue (ARR)"
                 detail={
                   sheetArr
-                    ? "Worked out from your uploaded figures. Check it on My Profile, then save."
+                    ? "Worked out from your monthly and yearly figures. Check it on My Profile, then save."
                     : hasArr
                       ? "On file. Check it is the yearly figure."
                       : "Required. Enter 0 if pre-revenue."
@@ -153,7 +155,7 @@ export default async function Financials() {
             icon={<TrendingUp className="h-4 w-4" />}
             hint={
               sheetArr
-                ? `From your uploaded figures: ${sheetArr.from}`
+                ? `From your figures: ${sheetArr.from}`
                 : s?.facts.arr.source === "founder"
                   ? "As you entered it"
                   : (ARR_HINT[arr.source] ?? arr.note ?? "Latest on record")
@@ -182,13 +184,21 @@ export default async function Financials() {
       </Stagger>
 
       <Reveal>
-        <FinancialsUpload ready={fin.ready} summary={summary} />
+        <FiguresEditor months={fin.months} years={fin.years} periods={editorPeriods(fin)} ready={fin.ready} />
       </Reveal>
+
+      {/* The Excel template still works for founders who prefer it; typing above is the main way. */}
+      <details className="group rounded-[20px] border border-dashed border-navy-200 bg-white/60 px-5 py-3" data-excel-option>
+        <summary className="cursor-pointer text-sm font-medium text-navy-500 hover:text-tide">Prefer Excel? Upload the template instead</summary>
+        <div className="mt-3">
+          <FinancialsUpload ready={fin.ready} summary={summary} />
+        </div>
+      </details>
 
       {monthPoints.length >= 2 ? (
         <Reveal>
           <Card>
-            <CardHeader title="Monthly revenue vs expenses" subtitle="From your uploaded figures, the last 12 months" />
+            <CardHeader title="Monthly revenue vs expenses" subtitle="From your figures, the last 12 months" />
             <CardBody>
               <RevenueExpensesChart data={monthPoints} />
             </CardBody>
@@ -209,7 +219,7 @@ export default async function Financials() {
               <div className="p-5">
                 <EmptyState
                   title="No yearly numbers added yet"
-                  message="Add last year's revenue in your profile, or upload your figures above."
+                  message="Add last year's revenue in the Past years tab above, or in your profile."
                 />
               </div>
             ) : (
