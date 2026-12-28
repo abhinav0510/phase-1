@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { brandFontVars } from "@/client/lib/fonts";
 import { SITE } from "@/client/components/site/site-config";
-import { getInvestorCount } from "@/server/data/public-figures";
+import { getHomeFigures, type HomeFigures } from "@/server/data/public-figures";
 import "./landing.css";
 
 export const metadata: Metadata = {
@@ -29,20 +29,21 @@ export const metadata: Metadata = {
     "Sidana Ventures helps founders scale and raise funds from a network of family offices, angel groups and VCs. Founders follow their raise in the Sidana founder portal.",
 };
 
-// The investor count is read from the database on each visit (cached for ten minutes).
+// Warm investors and live startups are read from the database on each visit (cached for ten minutes).
 export const dynamic = "force-dynamic";
 
 // Headline figures. Keep these current: they are the first thing a visitor reads.
-const heroStats = (investors: number | null) => [
+// When the database can't be read, the fallbacks stand in (figures from 28 Dec 2026, rounded down).
+const heroStats = (live: HomeFigures | null) => [
   { Icon: Coins, value: "$130M USD", label: "Active fundraise" },
-  { Icon: Users, value: investors ? investors.toLocaleString("en-IN") : "900+", label: "Active investors" },
-  { Icon: Building2, value: "126", label: "Active mandates" },
+  { Icon: Users, value: live ? live.warmInvestors.toLocaleString("en-IN") : "250+", label: "Warm investors" },
+  { Icon: Building2, value: live ? live.liveStartups.toLocaleString("en-IN") : "75+", label: "Live startups" },
 ];
 
 const TRACK = [
   { Icon: Rocket, value: "160+", label: "Startups supported" },
-  { Icon: CalendarDays, value: "110+", label: "Deal flow meetings / month" },
-  { Icon: Layers, value: "3–5", label: "Rounds closed / month" },
+  { Icon: CalendarDays, value: "50–60", label: "Deal flow meetings / month" },
+  { Icon: Layers, value: "3000+", label: "Deals shared / month" },
 ];
 
 const SECTORS = [
@@ -119,7 +120,7 @@ const FOUNDER_LINKEDIN = "https://www.linkedin.com/in/rakeshsidana/";
 // Public landing page. The portal lives behind /login (founders) and the unlisted
 // /teamonly (Sidana team). Nothing here links to the team sign-in.
 export default async function HomePage() {
-  const investors = await getInvestorCount();
+  const live = await getHomeFigures();
   return (
     <div className={`landing ${brandFontVars}`}>
       <header className="top">
@@ -145,7 +146,7 @@ export default async function HomePage() {
             </div>
             <div className="hero-side">
               <ul className="hero-stats" aria-label="Sidana Ventures today">
-                {heroStats(investors).map(({ Icon, value, label }) => (
+                {heroStats(live).map(({ Icon, value, label }) => (
                   <li key={label}>
                     <span className="ic" aria-hidden="true"><Icon /></span>
                     <b>{value}</b>

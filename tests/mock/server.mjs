@@ -415,6 +415,14 @@ function rest(req, url, body, res) {
         scheduled_meetings: 0, meetings_held: 0, second_meetings: 0, as_of: new Date().toISOString(),
       });
     }
+    if (fn === "public_home_figures") {
+      // As migration 0027, without the sheet copy's cold cell: active, not-cold investors; live startups but the demo.
+      const demo = new Set((db.startup_contacts ?? []).filter((c) => c.source === "demo-seed").map((c) => c.startup_id));
+      return send(res, 200, {
+        warm_investors: (db.investors ?? []).filter((v) => v.status === "active" && !v.cold).length,
+        live_startups: (db.startups ?? []).filter((s) => s.status === "live" && !demo.has(s.id)).length,
+      });
+    }
     if (fn === "daily_report") {
       return send(res, 200, (db.daily_report ?? []).filter((r) => r.on_day === args.on_day).map(({ on_day: _d, ...r }) => r));
     }

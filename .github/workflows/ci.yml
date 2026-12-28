@@ -118,6 +118,8 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/founder_investor_email_checks.sql
       - name: Editing the email templates
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/crm_template_edit_checks.sql
+      - name: Home page figures
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/public_home_figures_checks.sql
       - name: Jobs write only what changed
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/write_only_changes_checks.sql
       - name: Calendar events become meetings
