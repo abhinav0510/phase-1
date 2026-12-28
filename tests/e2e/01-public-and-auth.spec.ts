@@ -13,11 +13,18 @@ test.describe("public pages", () => {
     await expect(h1).toContainText("We do");
     await expect(h1).toContainText("the Match.");
     await expect(h1).toContainText("You Get the Fund.");
-    for (const figure of ["Active fundraise", "Active investors", "Active mandates", "Startups supported", "Deal flow meetings / month", "Rounds closed / month"]) {
+    for (const figure of ["Active fundraise", "Warm investors", "Live startups", "Startups supported", "Deal flow meetings / month", "Deals shared / month"]) {
       await expect(page.getByText(figure, { exact: true })).toBeVisible();
     }
-    const investors = (await state("investors")).length;
-    await expect(page.locator(".hero-stats li", { hasText: "Active investors" }).locator("b")).toHaveText(String(investors));
+    // Live counts, worked out like migration 0027 (the mock has no sheet copy, so no "New" investors).
+    const investors = (await state("investors")) as { status: string; cold?: boolean }[];
+    const demo = new Set(((await state("startup_contacts")) as { source?: string; startup_id: number }[]).filter((c) => c.source === "demo-seed").map((c) => c.startup_id));
+    const startups = (await state("startups")) as { id: number; status: string }[];
+    await expect(page.locator(".hero-stats li", { hasText: "Warm investors" }).locator("b")).toHaveText(String(investors.filter((v) => v.status === "active" && !v.cold).length));
+    await expect(page.locator(".hero-stats li", { hasText: "Live startups" }).locator("b")).toHaveText(String(startups.filter((s) => s.status === "live" && !demo.has(s.id)).length));
+    await expect(page.locator(".track li", { hasText: "Deals shared / month" }).locator("b")).toHaveText("3000+");
+    await expect(page.locator(".track li", { hasText: "Deal flow meetings / month" }).locator("b")).toHaveText("50–60");
+    for (const gone of ["Active investors", "Active mandates", "Rounds closed / month"]) await expect(page.getByText(gone, { exact: true })).toHaveCount(0);
     for (const section of ["About Sidana Ventures", "Investment Banking", "Investor Network", "How We Work With Investors", "Rakesh Sidana", "Still have questions?"]) {
       await expect(page.getByRole("heading", { name: section })).toBeVisible();
     }
