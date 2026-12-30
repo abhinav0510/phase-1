@@ -130,6 +130,31 @@ test.describe("CRM editing", () => {
     await expect(page.locator("[data-deck-link]")).toHaveText("https://example.test/no-email-text");
   });
 
+  test("startups: changing the stage sets the portal status at once (live or blocked)", async ({ page }) => {
+    await editing(true);
+    await asTeam(page);
+    const find = async () => (await state<{ id: number; name: string; status: string; lifecycle_status: string }>("startups")).find((s) => s.name === "Demo Alpha Foods");
+    const id = (await find())?.id;
+    await page.goto(`/admin/crm/startups?open=${id}`);
+    const box = page.locator('[data-record-edit="startup"]');
+    await page.getByRole("tab", { name: "Edit" }).click();
+    await box.getByLabel("Status").selectOption("paused");
+    await box.getByLabel("Why it is paused (required)").fill("Round on hold");
+    await box.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.locator("[data-history]")).toContainText("Round on hold");
+    await expect.poll(find).toMatchObject({ lifecycle_status: "paused", status: "blocked" });
+    const panel = page.getByRole("dialog", { name: "Demo Alpha Foods" });
+    await expect(panel.getByText("blocked in portal", { exact: true })).toBeVisible();
+
+    await page.getByRole("tab", { name: "Edit" }).click();
+    await box.getByLabel("Status").selectOption("active");
+    await box.getByRole("button", { name: "Save changes" }).click();
+    await expect.poll(find).toMatchObject({ lifecycle_status: "active", status: "live" });
+    await page.reload();
+    await expect(panel.getByText("blocked in portal", { exact: true })).toHaveCount(0);
+    await expect(panel.getByText("active", { exact: true }).first()).toBeVisible();
+  });
+
   test("startups and investors have edit boxes too", async ({ page }) => {
     await editing(true);
     await asTeam(page);
