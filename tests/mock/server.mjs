@@ -379,6 +379,10 @@ function crmEdit(fn, args, res) {
     else (db.startup_decks ??= []).push({ id: nextId++, startup_id: row.id, sheet_name: row.name, deck_link: deckLink, resolved_url: null, drive_file_id: null, link_kind: "external", synced_at: now, created_at: now });
   }
   if (c.lifecycle_status === "active" || c.is_paused === false) row.pause_reason = c.pause_reason ?? null;
+  // As migration 0028: a change of stage sets the portal status as SYNC-BOOK would.
+  if (table === "startups" && c.lifecycle_status !== undefined && c.lifecycle_status !== before.lifecycle_status) {
+    row.status = c.lifecycle_status === "active" ? "live" : "blocked";
+  }
   if (table === "deals") {
     // The board is a view of the deal: keep it in step.
     const b = (db.deal_board ?? []).find((x) => x.deal_code === row.deal_code);

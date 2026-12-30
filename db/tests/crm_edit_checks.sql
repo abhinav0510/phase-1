@@ -111,6 +111,16 @@ select pg_temp.check((select lifecycle_status = 'paused' and bucket = 'A' and ow
                         from startups where id = (select sid from t_ids)), 'startup paused, bucket and owner set, version 2');
 select crm_update_startup((select editor from t_ids), (select sid from t_ids), 2, '{"lifecycle_status": "active"}');
 select pg_temp.check((select pause_reason is null from startups where id = (select sid from t_ids)), 'resuming clears the pause reason');
+-- 0028: a change of stage sets the portal status as SYNC-BOOK would (active -> live, else blocked).
+select pg_temp.check((select status = 'live' from startups where id = (select sid from t_ids)), 'made active: portal status live straight away');
+select crm_update_startup((select editor from t_ids), (select sid from t_ids), 3, '{"lifecycle_status": "paused", "pause_reason": "Round closed"}');
+select pg_temp.check((select status = 'blocked' from startups where id = (select sid from t_ids)), 'paused: portal status blocked straight away');
+update startups set status = 'term_sheet' where id = (select sid from t_ids);
+select crm_update_startup((select editor from t_ids), (select sid from t_ids), (select version from startups where id = (select sid from t_ids)), '{"notes": "status stays"}');
+select pg_temp.check((select status = 'term_sheet' from startups where id = (select sid from t_ids)), 'a save that keeps the stage leaves the portal status alone');
+update startups set lifecycle_status = 'onboarding', status = 'blocked' where id = (select sid from t_ids);
+select crm_update_startup((select editor from t_ids), (select sid from t_ids), (select version from startups where id = (select sid from t_ids)), '{"lifecycle_status": "active"}');
+select pg_temp.check((select status = 'live' and lifecycle_status = 'active' from startups where id = (select sid from t_ids)), 'onboarding made active: live straight away');
 
 -- 4. Investors.
 select pg_temp.must_fail(format($q$select crm_update_investor(%L, %s, 1, '{"why_line": "x"}')$q$, (select editor from t_ids), (select iid from t_ids)),
