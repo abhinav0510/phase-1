@@ -8,12 +8,16 @@
 # Reads the sheet with the read-only service account in ~/sidana-db/sheet-reader.json, keeps the
 # snapshot file here (owner-only; it holds contact details, never copy it off the server), lands it
 # in staging, applies transform.sql and prints what happened to every row plus the checks.
-# Refuses the live database until Phase 2 go-live is approved.
+# Refuses the live database unless nightly.sh runs it (LOADER_LIVE=nightly), so a hand-typed command
+# can't load into live by mistake.
+#
+# All or nothing: if any check fails, the whole load is undone and the database stays as it was. The
+# failed checks are printed and the run is recorded as failed.
 set -euo pipefail
 
 db=${1:?usage: run.sh <database> [snapshot-id]}
-if [[ $db == postgres ]]; then
-  echo "Refusing the live database: the loader runs on the practice copy until Phase 2 go-live." >&2
+if [[ $db == postgres && ${LOADER_LIVE:-} != nightly ]]; then
+  echo "Refusing the live database: only nightly.sh loads into live." >&2
   exit 2
 fi
 here=$(cd "$(dirname "$0")" && pwd)
@@ -71,10 +75,18 @@ commit;
 begin;
 insert into migration.runs (snapshot_id) values (:'snap');
 select step, detail from migration.run_load(:'snap');
-update migration.runs set finished_at = now(),
-       ok = (select bool_and(passed) from migration.checks where snapshot_id = :'snap')
+select coalesce(bool_and(passed), false) as checks_ok from migration.checks where snapshot_id = :'snap' \gset
+update migration.runs set finished_at = now(), ok = :'checks_ok'::boolean
  where id = (select max(id) from migration.runs where snapshot_id = :'snap');
+\if :checks_ok
 commit;
+\else
+\echo
+\echo '== Checks failed: the whole load is undone, nothing was saved'
+select name, detail from migration.checks where snapshot_id = :'snap' and not passed order by name;
+rollback;
+insert into migration.runs (snapshot_id, finished_at, ok) values (:'snap', now(), false);
+\endif
 
 \echo '== Every sheet row'
 select tab, count(*) as rows,
