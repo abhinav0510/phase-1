@@ -138,10 +138,10 @@ RLS is a set of database rules that decides which rows a logged-in user can read
 
 | Fact | Evidence |
 |---|---|
+| Browsers (the public key and signed-in sessions) have no right to any table, view or function in `public`; only the service role does. RLS is the second line of defence | Config: `db/migrations/0029_browser_access.sql`, checked in CI by `db/tests/browser_access_checks.sql` |
 | Portal-added tables enable RLS with no anon or authenticated policies | Config: migrations |
 | [`PROPOSED-rls.sql`](../../MIGRATIONS/PROPOSED-rls.sql) proposes rules for core tables. Its name says proposed | Config |
-| Earlier checks with the public key returned 0 rows or an error on 9 tables | Observed on 30 October, re-check before relying on it |
-| What a **signed-in founder's** token can read | **Not verified** |
+| What a **signed-in founder's** token can read | Nothing directly since 0029; the app reads for them |
 
 ## Functions, triggers and storage
 

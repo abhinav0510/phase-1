@@ -94,6 +94,8 @@ jobs:
           MIGRATE_CONFIRM=$(psql "$DATABASE_URL" -XAtc "select host(inet_server_addr())") db/migrate.sh apply
       - name: Applying again changes nothing
         run: db/migrate.sh plan | grep -q 'Would apply 0 file'
+      - name: Browsers have no rights in the database
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/tests/browser_access_checks.sql
       - name: Add made-up test rows
         run: psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -f db/tests/ci_seed.sql
       - name: v1 schema checks

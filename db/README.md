@@ -18,6 +18,11 @@ history.
 5. **No data in this repo.** Files hold structure, functions, policies and fixed lookup values
    only. No emails, names, keys or URLs with tokens: the repository is shared.
 6. **Rehearse before production:** apply to the staging copy first, then production.
+7. **Close every new function.** Browsers have no rights in `public` (0029); only the service role
+   does. New tables start closed, but Postgres lets everyone run a new function, so add
+   `revoke all on function … from public, anon, authenticated;` and grant it to `service_role`.
+   Create views `with (security_invoker = true)`. `db/tests/browser_access_checks.sql` fails in CI
+   when one is missed.
 
 ## Running it
 
