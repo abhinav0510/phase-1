@@ -202,6 +202,10 @@ begin
 end $$;
 
 -- 9–11. Who may call: a founder gets only their own startup and always the founder view.
+-- Browsers cannot call these since 0029. Put the right back inside this rolled-back transaction,
+-- so the rules inside the functions stay tested as the second line of defence.
+grant all on all tables in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', founder, 'role', 'authenticated')::text, true),
        set_config('request.jwt.claim.sub', founder::text, true)  -- older auth.uid() reads only this

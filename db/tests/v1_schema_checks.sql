@@ -147,6 +147,11 @@ create temp table t_ids as
   select (select id from app_users where role = 'owner' and active order by created_at limit 1) as owner_uid,
          (select id from app_users where role = 'founder' order by created_at limit 1) as founder_uid;
 grant select on t_ids to authenticated;
+-- Browsers have no rights here since 0029. Put them back inside this rolled-back transaction, so
+-- the row level security underneath stays tested as the second line of defence.
+grant all on all tables in schema public to authenticated;
+grant all on all sequences in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
 
 do $$
 declare u uuid := (select owner_uid from t_ids);
